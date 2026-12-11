@@ -610,7 +610,7 @@ select.wide{
 .save-state{font-size:11.5px; color:#2f7d5a; font-weight:500}
 
 .toast{
-  position:fixed; z-index:60; inset-inline-start:50%; bottom:26px;
+  position:fixed; z-index:60; left:50%; right:auto; bottom:26px;
   transform:translateX(-50%);
   max-width:min(520px,92vw);
   padding:12px 18px; font-size:13px; line-height:1.7;
@@ -624,6 +624,20 @@ select.wide{
 
 /* 8. الموبايل ------------------------------------------------------------ */
 @media (max-width:1000px){
+  /* أداء الموبايل: شيل طبقة النويز والجريد الثابتين (بيكلفوا repaint مع كل سكرول) */
+  .desk::after{display:none}
+  body::before{display:none}
+  .modal{backdrop-filter:none; -webkit-backdrop-filter:none; background:rgba(4,6,10,.88); padding:10px}
+  .modal-card{max-height:92vh; overscroll-behavior:contain; -webkit-overflow-scrolling:touch}
+  .modal-body{padding:14px 14px 4px; gap:14px}
+  .modal-head{padding:14px 14px 10px}
+  .modal-foot{padding:12px 14px 16px}
+  .icon-btn{width:40px; height:40px; font-size:15px}
+  .key-row input, .field.light input, .field.light select, select.wide{height:44px}
+  .mini-btn{height:44px}
+  .switch-track{width:44px; height:25px}
+  .switch-dot{width:19px; height:19px; top:3px}
+  .switch-row input:checked + .switch-track .switch-dot{transform:translateX(-19px)}
   .split{grid-template-columns:1fr; gap:18px; padding-bottom:26px}
   .compose{position:static; padding:18px 16px 16px}
   .compose-head h2{font-size:19px}

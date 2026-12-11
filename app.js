@@ -623,10 +623,19 @@
 
   function tx(value) { return bidiText(value); }
 
+  /* نص إنجليزي خالص بيتحط في اتجاه LTR، عشان ? و: و( ) ميتنقلوش لآخر/أول السطر في صفحة RTL */
+  function isLtrText(t) { return !AR_RE.test(String(t)) && /[A-Za-z]/.test(String(t)); }
   function mk(tag, cls, text) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
-    if (text != null) n.textContent = typeof text === 'string' ? bidiText(text) : text;
+    if (text != null) {
+      if (typeof text === 'string' && isLtrText(text)) {
+        n.dir = 'ltr';
+        n.textContent = text;
+      } else {
+        n.textContent = typeof text === 'string' ? bidiText(text) : text;
+      }
+    }
     return n;
   }
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
@@ -643,7 +652,10 @@
   function setTitle(text, opts) {
     el.sheetTitle.innerHTML = '';
     if (!text) { el.sheetTitle.appendChild(mk('span', 'title-ph', 'موضوع البحث')); return; }
-    el.sheetTitle.appendChild(document.createTextNode(text));
+    var tNode = document.createTextNode(text);
+    if (isLtrText(text)) el.sheetTitle.setAttribute('dir', 'ltr');
+    else el.sheetTitle.removeAttribute('dir');
+    el.sheetTitle.appendChild(tNode);
     if (opts && opts.caret) el.sheetTitle.appendChild(mk('span', 'caret'));
   }
 
@@ -710,6 +722,140 @@
     { n: '٢', t: 'مصفوفة النتائج التحليلية المستخلصة من فصول البحث', where: 'القسم ٦' },
     { n: '٣', t: 'بيان الإفصاح عن استخدام الأدوات الرقمية والذكاء الاصطناعي', where: 'القسم ١٠' }
   ];
+  /* قاموس الترجمة: العناوين والنصوص اللي بيولّدها الكود في مستند الـWord.
+     النصوص اللي جاية من الخطة نفسها (محتوى الـAI) مبتترجمش، بتطلع زي ما هي. */
+  var EN_T = {
+    'الملخص': 'Abstract',
+    'المقدمة ومشكلة البحث وأهميته': 'Introduction, Problem and Significance',
+    'الأسئلة البحثية والأهداف والفرضيات': 'Research Questions, Objectives and Hypotheses',
+    'الإطار النظري والمادة العلمية': 'Theoretical Framework and Literature Review',
+    'المنهجية وإجراءات الدراسة والأدوات والضوابط الأخلاقية': 'Methodology, Procedures, Tools and Ethics',
+    'عرض النتائج': 'Results',
+    'التحليل والمناقشة': 'Analysis and Discussion',
+    'الاستنتاج والتوصيات والتأمل الذاتي': 'Conclusion, Recommendations and Self-Reflection',
+    'قائمة المراجع (APA 7)': 'References (APA 7)',
+    'استمارة الإفصاح عن استخدام أدوات الذكاء الاصطناعي': 'AI Use Disclosure Form',
+    'توزيع الأسئلة الفرعية والأدوار على أعضاء الفريق': 'Distribution of Sub-questions and Roles',
+    'مصفوفة النتائج التحليلية المستخلصة من فصول البحث': 'Matrix of Analytical Findings',
+    'بيان الإفصاح عن استخدام الأدوات الرقمية والذكاء الاصطناعي': 'Disclosure of Digital Tools and AI Use',
+    'فهرس المحتويات': 'Table of Contents',
+    'فهرس الجداول': 'List of Tables',
+    'فهرس الخطة': 'Plan Index',
+    'فهرس البحث': 'Research Index',
+    'خطة البحث': 'Research Plan',
+    'توزيع الشغل على الفريق قبل الكتابة': 'Work split across the team before writing',
+    'السؤال الرئيسي': 'Main Question',
+    'حدود البحث: ': 'Scope: ',
+    'المقدمة': 'Introduction',
+    'الخاتمة': 'Conclusion',
+    'المصادر': 'Sources',
+    'الخريطة الزمنية': 'Timeline',
+    'الأبحاث الخمسة': 'The Five Research Sections',
+    'المقدمة والخاتمة': 'Introduction and Conclusion',
+    'سؤال البحث: ': 'Research question: ',
+    'المطلوب: صفحتين — حوّل كل نقطة تحت لفقرة كاملة بأمثلة.': 'Required: two pages — turn each point below into a full paragraph with examples.',
+    'لسه مفيش مصادر محفوظة مع الخطة دي. ارجع لمِحبرة وجرّب «خطة تانية» عشان تتجمع المصادر.': 'No sources are saved with this plan yet. Generate another plan in Mi7bara to collect sources.',
+    'المرحلة': 'Stage',
+    'المهام': 'Tasks',
+    'الكلمات المفتاحية: ': 'Keywords: ',
+    'مشكلة البحث': 'Research Problem',
+    'أهمية البحث': 'Significance of the Research',
+    'الأسئلة البحثية الفرعية': 'Sub-questions',
+    'أهداف البحث': 'Objectives',
+    'فرضيات البحث': 'Hypotheses',
+    'قائد الفريق': 'Team leader',
+    'عضو فريق': 'Team member',
+    'اسم الطالب': 'Student name',
+    'الدور': 'Role',
+    'المحور': 'Theme',
+    'م': 'No.',
+    'السؤال الفرعي: ': 'Sub-question: ',
+    'المنهج: ': 'Approach: ',
+    'أدوات جمع البيانات: ': 'Data collection tools: ',
+    'العينة أو مجتمع الدراسة': 'Sample or Study Population',
+    'الضوابط الأخلاقية': 'Ethical Guidelines',
+    'النتائج': 'Results',
+    'النتيجة الأساسية': 'Key finding',
+    'الدليل': 'Evidence',
+    'الاستنتاج': 'Conclusion',
+    'التوصيات': 'Recommendations',
+    'الدروس المستفادة': 'Lessons learned',
+    'جوانب القوة': 'Strengths',
+    'جوانب التحسين المستقبلية': 'Areas for improvement',
+    'التأمل الذاتي': 'Self-Reflection',
+    'المراجع بأسلوب APA 7 ومرتّبة أبجديًا. اللي من غير سنة مكتوب (n.d.)، واللي من غير مؤلف مكتوب باسم الموقع.': 'References follow APA 7 and are sorted alphabetically. Missing dates are shown as (n.d.); items without an author use the site name.',
+    'الأداة / الخدمة': 'Tool / Service',
+    'الغرض من الاستخدام': 'Purpose of use',
+    'كيف تحقّق الفريق من المحتوى': 'How the team verified the content',
+    'الصف الأول بيتولّد تلقائيًا لأن مِحبرة اتستخدمت في التخطيط والصياغة. عدّل الصفوف أو ضيف الأدوات اللي فريقك استخدمها فعلاً قبل التسليم.': 'The first row is generated automatically because Mi7bara was used for planning and drafting. Edit the rows or add the tools your team actually used before submitting.',
+    'استمارة المتابعة': 'Project Follow-up Form',
+    'مشروع بحثي — ': 'Research project — ',
+    '١) بيانات المشروع والفريق': '1) Project and team details',
+    'عنوان البحث': 'Research title',
+    'المادة الدراسية': 'Subject',
+    'اسم المشرف / المعلم': 'Supervisor / Teacher',
+    'عدد أعضاء الفريق': 'Number of team members',
+    'المدرسة': 'School',
+    'الإدارة التعليمية': 'Education administration',
+    'تاريخ بدء المشروع': 'Project start date',
+    'الموعد النهائي للتسليم': 'Submission deadline',
+    '٢) السؤال البحثي الرئيسي': '2) Main research question',
+    '٣) سبب اختيار المجموعة للسؤال': '3) Why the group chose this question',
+    '٤) صلة المشروع بنواتج التعلم في المقرر': '4) Link to the course learning outcomes',
+    '٥) توزيع الأسئلة الفرعية على أعضاء الفريق': '5) Sub-questions assigned to team members',
+    '٦) خطة العمل الفردية': '6) Individual work plan',
+    'اسم المجموعة': 'Group name',
+    '٧) الخريطة الزمنية': '7) Timeline',
+    'موعد البدء': 'Start date',
+    'موعد التسليم': 'Due date',
+    'حالة التنفيذ': 'Status',
+    '٨) ملاحظات جلسة المراجعة الأولى': '8) First review session notes',
+    'ملاحظات المعلم': 'Teacher notes',
+    'التعديلات التي أُجريت بعد المراجعة': 'Changes made after the review',
+    'خطة عمل الطالب': 'Student Work Plan',
+    'الطالب': 'Student',
+    'الطالب ': 'Student ',
+    'المجموعة': 'Group',
+    'الصف / السنة': 'Grade / Year',
+    'المادة': 'Subject',
+    'المشرف / المعلم': 'Supervisor / Teacher',
+    'السؤال الفرعي المسؤول عنه': 'Assigned sub-question',
+    'أدوات جمع البيانات': 'Data collection tools',
+    'مبررات اختيار الأدوات': 'Rationale for the tools',
+    'العينة أو الفترة الزمنية': 'Sample or time frame',
+    'المصادر الأولية المقترحة': 'Suggested primary sources',
+    'التحديات المحتملة وطريقة التغلب عليها': 'Expected challenges and how to handle them',
+    'الفرقة / السنة': 'Year',
+    'نوع الدراسة: ': 'Study type: ',
+    'السؤال البحثي الرئيسي: ': 'Main research question: ',
+    'تاريخ التسليم: ': 'Submission date: ',
+    ' (قائد الفريق)': ' (team leader)',
+    'عدد الطلاب: ': 'Number of students: ',
+    'وزارة التربية والتعليم': 'Ministry of Education',
+    'الإدارة التعليمية: ': 'Education administration: ',
+    'بحث بعنوان': 'A research paper titled',
+    'المادة: ': 'Subject: ',
+    'تحت إشراف: ': 'Supervised by: ',
+    'العام الدراسي: ': 'Academic year: ',
+    'العام الجامعي: ': 'Academic year: ',
+    'الأزهر الشريف': 'Al-Azhar',
+    'جدول (': 'Table (',
+    'المرحلة ': 'Stage ',
+    'البحث ': 'Research ',
+    'القسم ': 'Section ',
+    'القسم ٣': 'Section 3',
+    'القسم ٦': 'Section 6',
+    'القسم ١٠': 'Section 10',
+    'إعداد الطالب: ': 'Prepared by: ',
+    'إعداد الطلاب: ': 'Prepared by: ',
+    'إعداد الباحث: ': 'Prepared by: ',
+    'إعداد الباحثين: ': 'Prepared by: ',
+    'إعداد الدكتور: ': 'Prepared by: ',
+    'إعداد المعلم: ': 'Prepared by: ',
+    'إعداد المعلمين: ': 'Prepared by: '
+  };
+  var EN_KEYS = Object.keys(EN_T).sort(function (a, b) { return b.length - a.length; });
+
   var AI_COLS = [
     { k: 'tool', h: 'الأداة / الخدمة' },
     { k: 'purpose', h: 'الغرض من الاستخدام' },
@@ -1540,6 +1686,23 @@
     var plan = model.plan, cover = model.cover;
     var links = [], linkN = 0;
 
+    /* وضع «لغة البحث: English»: عناوين المستند اللي بيولّدها الكود بتتحول إنجليزي.
+       محتوى الخطة نفسه (اللي الـAI كتبه) بيفضل زي ما هو. */
+    var EN = model.lang === 'en';
+    function tr(t) {
+      if (!EN || t == null) return t;
+      var k = String(t);
+      if (Object.prototype.hasOwnProperty.call(EN_T, k)) return EN_T[k];
+      for (var i = 0; i < EN_KEYS.length; i++) {
+        var key = EN_KEYS[i];
+        /* بس المفاتيح اللي شكلها «عنوان: » أو «جدول (» — عشان منلخبطش نص الخطة نفسه */
+        if (key.length < 5 || !/(: |— |\()$/.test(key)) continue;
+        if (k.indexOf(key) === 0) return EN_T[key] + k.slice(key.length);
+      }
+      return k;
+    }
+    function ord(n) { return EN ? String(n) : arNum(n); }
+
     function rel(url) {
       linkN++;
       var id = 'rIdL' + linkN;
@@ -1556,12 +1719,18 @@
       if (o.color) out += '<w:color w:val="' + o.color + '"/>';
       if (o.underline) out += '<w:u w:val="single"/>';
       out += '<w:sz w:val="' + sz + '"/><w:szCs w:val="' + sz + '"/>';
-      out += '<w:rtl/></w:rPr>';
+      if (!o.ltr) out += '<w:rtl/>';
+      out += '</w:rPr>';
       return out;
     }
 
     function para(text, o) {
       o = o || {};
+      text = tr(text);
+      var plain = text == null ? '' : String(text);
+      /* نص إنجليزي خالص = باراجراف LTR، عشان علامات الترقيم زي ? و: تفضل في مكانها */
+      var ltrText = !!o.ltr || (!AR_RE.test(plain) && /[A-Za-z]/.test(plain));
+      o = Object.assign({}, o, { ltr: ltrText });
       var p = '<w:p><w:pPr>';
       if (o.keepNext) p += '<w:keepNext/>';
       if (o.pageBreakBefore) p += '<w:pageBreakBefore/>';
@@ -1581,8 +1750,8 @@
       if (al === 'right' && !o.ltr) al = '';
       if (al) p += '<w:jc w:val="' + al + '"/>';
       p += '</w:pPr>';
-      if (text) {
-        var shown = o.ltr || o.raw ? text : bidiText(text);
+      if (plain) {
+        var shown = (ltrText || o.raw) ? plain : bidiText(plain);
         p += '<w:r>' + rpr(o) + '<w:t xml:space="preserve">' + escXml(shown) + '</w:t></w:r>';
       }
       return p + '</w:p>';
@@ -1615,7 +1784,7 @@
       opts = opts || {};
       /* جدول قصير = يفضل في صفحة واحدة: keepNext على كل الصفوف ما عدا الأخير. */
       var keepAll = opts.keepTogether !== false && rows.length <= 12;
-      var out = '<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="5000" w:type="pct"/>' +
+      var out = '<w:tbl><w:tblPr>' + (EN ? '' : '<w:bidiVisual/>') + '<w:tblW w:w="5000" w:type="pct"/>' +
         '<w:tblBorders>' +
         '<w:top w:val="single" w:sz="4" w:space="0" w:color="9A9287"/>' +
         '<w:left w:val="single" w:sz="4" w:space="0" w:color="9A9287"/>' +
@@ -1693,7 +1862,7 @@
       body += soloTbl + tinyPara();
       var soloSect = '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>' +
         '<w:pgMar w:top="1418" w:right="1418" w:bottom="1418" w:left="1418" w:header="708" w:footer="708" w:gutter="0"/>' +
-        '<w:bidi/><w:docGrid w:linePitch="360"/></w:sectPr>';
+        (EN ? '' : '<w:bidi/>') + '<w:docGrid w:linePitch="360"/></w:sectPr>';
       return {
         doc: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
           '<w:document xmlns:w="' + NS_W + '" xmlns:r="' + NS_R + '"><w:body>' + body + soloSect + '</w:body></w:document>',
@@ -1801,7 +1970,7 @@
 
     /* فصل صفحة اختياري: الأقسام الرئيسية بتتدفق ورا بعضها، والفصل بس للغلاف والفهارس وأول قسم. */
     function hSection(n, title, brk) {
-      return para(arNum(n) + '.  ' + title, {
+      return para(ord(n) + '.  ' + tr(title), {
         size: 34, bold: true, before: brk ? 0 : 260, after: 200,
         pageBreakBefore: !!brk, keepNext: true
       });
@@ -1818,12 +1987,13 @@
     function pList(arr, size) {
       var out = '';
       (arr || []).forEach(function (x, i) {
-        out += para(arNum(i + 1) + '.  ' + aiRefText(x), { size: size || 27, after: 65, line: 320 });
+        out += para(ord(i + 1) + '.  ' + aiRefText(x), { size: size || 27, after: 65, line: 320 });
       });
       return out;
     }
     function tCaption(num, title) {
-      return para('جدول (' + num + '): ' + title, { size: 24, bold: true, after: 100, keepNext: true, color: '555555' });
+      var tn = EN ? ({ '١': '1', '٢': '2', '٣': '3' }[num] || num) : num;
+      return para('جدول (' + tn + '): ' + tr(title), { size: 24, bold: true, after: 100, keepNext: true, color: '555555' });
     }
 
     /* ============ ملف الخطة ============ */
@@ -1842,7 +2012,7 @@
     planIdx.push('المصادر');
     planIdx.push('الخريطة الزمنية');
     planIdx.forEach(function (t, i) {
-      body += para(arNum(i + 1) + '.  ' + t, { size: 26, after: 80, line: 320 });
+      body += para(ord(i + 1) + '.  ' + tr(t), { size: 26, after: 80, line: 320 });
     });
 
     body += hSub('الأبحاث الخمسة');
@@ -1890,12 +2060,13 @@
     body += para('فهرس المحتويات', { size: 36, bold: true, align: 'center', after: 240, pageBreakBefore: true, keepNext: true });
     PAPER_TOC.forEach(function (t, i) {
       if (i === 9 && !withAiForm) return;
-      body += para(arNum(i + 1) + '.  ' + t, { size: 26, after: 90, line: 320 });
+      body += para(ord(i + 1) + '.  ' + tr(t), { size: 26, after: 90, line: 320 });
     });
     body += para('فهرس الجداول', { size: 30, bold: true, align: 'center', before: 320, after: 180, keepNext: true });
     TABLES_TOC.forEach(function (t, i) {
       if (i === 2 && !withAiForm) return;
-      body += para('جدول (' + t.n + '): ' + t.t + ' — ' + t.where, { size: 24, after: 90, line: 300 });
+      var tn = EN ? String(i + 1) : t.n;
+      body += para('جدول (' + tn + '): ' + tr(t.t) + ' — ' + tr(t.where), { size: 24, after: 90, line: 300 });
     });
 
     /* ---- ١. الملخص ---- */
@@ -2135,7 +2306,7 @@
     var sectPr = '<w:sectPr><w:footerReference w:type="default" r:id="rIdFooter"/>' +
       '<w:pgSz w:w="11906" w:h="16838"/>' +
       '<w:pgMar w:top="1418" w:right="1418" w:bottom="1418" w:left="1418" w:header="708" w:footer="708" w:gutter="0"/>' +
-      '<w:bidi/><w:docGrid w:linePitch="360"/></w:sectPr>';
+      (EN ? '' : '<w:bidi/>') + '<w:docGrid w:linePitch="360"/></w:sectPr>';
 
     var doc = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<w:document xmlns:w="' + NS_W + '" xmlns:r="' + NS_R + '"><w:body>' + body + sectPr + '</w:body></w:document>';
@@ -2146,6 +2317,7 @@
   function buildDocxBlob(model) {
     var built = buildDocumentXml(model);
     var plan = model.plan, cover = model.cover;
+    var EN = model.lang === 'en';
 
     var rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
@@ -2161,8 +2333,8 @@
       '<w:styles xmlns:w="' + NS_W + '">' +
       '<w:docDefaults><w:rPrDefault><w:rPr>' +
       '<w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>' +
-      '<w:sz w:val="28"/><w:szCs w:val="28"/><w:rtl/></w:rPr></w:rPrDefault>' +
-      '<w:pPrDefault><w:pPr><w:bidi/><w:spacing w:after="120" w:line="360" w:lineRule="auto"/></w:pPr></w:pPrDefault>' +
+      '<w:sz w:val="28"/><w:szCs w:val="28"/>' + (EN ? '' : '<w:rtl/>') + '</w:rPr></w:rPrDefault>' +
+      '<w:pPrDefault><w:pPr>' + (EN ? '' : '<w:bidi/>') + '<w:spacing w:after="120" w:line="360" w:lineRule="auto"/></w:pPr></w:pPrDefault>' +
       '</w:docDefaults>' +
       '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>' +
       '</w:styles>';
@@ -2249,7 +2421,7 @@
       toast('المراجع لسه بتتجمع. استنى ثانية وجرّب تاني لو عايزها في ملف البحث.');
     }
     try {
-      var model = { plan: ensurePlanShape(state.plan), cover: coverData(), sources: state.sources, form: null, docKind: kind };
+      var model = { plan: ensurePlanShape(state.plan), cover: coverData(), sources: state.sources, form: null, docKind: kind, lang: (el.lang && el.lang.value) || 'ar' };
       try { model.form = readFollow(); } catch (e) { model.form = state.follow || null; }
       var blob = buildDocxBlob(model);
       var label = kind === 'research' ? 'بحث' : 'خطة';
@@ -3123,7 +3295,7 @@
 
   /* ------------------------------------ 8ب. حزمة الفريق (ZIP) */
   function currentModel(extra) {
-    var model = { plan: ensurePlanShape(state.plan), cover: coverData(), sources: state.sources, form: null };
+    var model = { plan: ensurePlanShape(state.plan), cover: coverData(), sources: state.sources, form: null, lang: (el.lang && el.lang.value) || 'ar' };
     try { model.form = readFollow(); } catch (e) { model.form = state.follow || null; }
     if (extra) Object.keys(extra).forEach(function (k) { model[k] = extra[k]; });
     return model;
