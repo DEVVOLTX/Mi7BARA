@@ -48,7 +48,7 @@
 
   var COVER_DEFAULTS = {
     student: 'عمرو طه',
-    school: 'مدرسة كفر الحما الثانوية المشتركة',
+    school: '',
     supervisor: 'مستر طارق عبد العزيز',
     year: '2026 / 2027',
     org: 'kafr',
@@ -61,21 +61,6 @@
     student5: ''
   };
 
-  var ORGS = [
-    { id: 'kafr', name: 'مدرسة كفر الحما الثانوية المشتركة', style: 'school' },
-    { id: 'cairo', name: 'جامعة القاهرة', style: 'university' },
-    { id: 'ain', name: 'جامعة عين شمس', style: 'university' },
-    { id: 'azhar', name: 'جامعة الأزهر', style: 'azhar' },
-    { id: 'alex', name: 'جامعة الإسكندرية', style: 'university' },
-    { id: 'mansoura', name: 'جامعة المنصورة', style: 'university' },
-    { id: 'tanta', name: 'جامعة طنطا', style: 'university' },
-    { id: 'zagazig', name: 'جامعة الزقازيق', style: 'university' },
-    { id: 'helwan', name: 'جامعة حلوان', style: 'university' },
-    { id: 'assiut', name: 'جامعة أسيوط', style: 'university' },
-    { id: 'auc', name: 'الجامعة الأمريكية بالقاهرة', style: 'university' },
-    { id: 'custom', name: '', style: 'custom' }
-  ];
-
   var RANKS = [
     { id: 'student', label: 'طالب', prefix: 'إعداد الطالب', plural: 'إعداد الطلاب', degree: '' },
     { id: 'master', label: 'باحث ماجستير', prefix: 'إعداد الباحث', plural: 'إعداد الباحثين', degree: 'رسالة مقدمة لنيل درجة الماجستير' },
@@ -84,10 +69,14 @@
     { id: 'teacher', label: 'معلم', prefix: 'إعداد المعلم', plural: 'إعداد المعلمين', degree: '' }
   ];
 
-  function orgById(id) {
-    for (var i = 0; i < ORGS.length; i++) { if (ORGS[i].id === id) return ORGS[i]; }
-    return ORGS[0];
+  // شكل الغلاف بيتحدد من اسم المدرسة/الجامعة نفسه (مفيش خانة تانية).
+  function orgStyleFor(name) {
+    var n = String(name || '');
+    if (/أزهر|الازهر/.test(n)) return 'azhar';
+    if (/جامعة|كلية|معهد|أكاديمية|اكاديمية/.test(n)) return 'university';
+    return 'school';
   }
+
   function rankById(id) {
     for (var i = 0; i < RANKS.length; i++) { if (RANKS[i].id === id) return RANKS[i]; }
     return RANKS[0];
@@ -207,7 +196,8 @@
     subject: $('subject'), grade: $('grade'), pages: $('pages'), lang: $('lang'),
     steps: $('steps'), sheet: $('sheet'), sheetTitle: $('sheetTitle'), sheetMeta: $('sheetMeta'),
     sheetBody: $('sheetBody'), sheetTools: $('sheetTools'), emptyState: $('emptyState'), btnDemo: $('btnDemo'),
-    btnWord: $('btnWord'), btnPrint: $('btnPrint'), btnAgain: $('btnAgain'), btnReset: $('btnReset'),
+    btnWord: $('btnWord'), btnWordResearch: $('btnWordResearch'), shareConfirm: $('shareConfirm'),
+    btnShareNames: $('btnShareNames'), btnShareAnon: $('btnShareAnon'), btnShareCancel: $('btnShareCancel'), btnPrint: $('btnPrint'), btnAgain: $('btnAgain'), btnReset: $('btnReset'),
     btnSettings: $('btnSettings'), keyDot: $('keyDot'),
     btnPlans: $('btnPlans'), plansCount: $('plansCount'), plansDrawer: $('plansDrawer'),
     plansScrim: $('plansScrim'), btnClosePlans: $('btnClosePlans'), plansList: $('plansList'), plansFoot: $('plansFoot'),
@@ -215,19 +205,20 @@
     coverStudent: $('coverStudent'), coverSchool: $('coverSchool'), coverSupervisor: $('coverSupervisor'), coverYear: $('coverYear'),
     coverCount: $('coverCount'),
     coverStudent2: $('coverStudent2'), coverStudent3: $('coverStudent3'), coverStudent4: $('coverStudent4'), coverStudent5: $('coverStudent5'),
-    coverOrg: $('coverOrg'), coverRank: $('coverRank'), coverEdu: $('coverEdu'), voltBlock: $('voltBlock'),
+    coverRank: $('coverRank'), coverEdu: $('coverEdu'), voltBlock: $('voltBlock'),
     tabForm: $('tabForm'), formPanel: $('formPanel'), formMeta: $('formMeta'), formSaveState: $('formSaveState'),
     fTitle: $('fTitle'), fSubject: $('fSubject'), fSupervisor: $('fSupervisor'), fTeamCount: $('fTeamCount'),
     fSchool: $('fSchool'), fEdu: $('fEdu'), fStart: $('fStart'), fDue: $('fDue'), fMainQ: $('fMainQ'),
     fReasons: $('fReasons'), fOutcomes: $('fOutcomes'), fSubQ: $('fSubQ'), fIndividual: $('fIndividual'),
     fTimeline: $('fTimeline'), fReviewNotes: $('fReviewNotes'), fReviewFixes: $('fReviewFixes'),
-    btnFormReset: $('btnFormReset'), btnBundle: $('btnBundle'),
+    btnFormReset: $('btnFormReset'), btnBundle: $('btnBundle'), btnSlides: $('btnSlides'),
+    btnShare: $('btnShare'), shareBanner: $('shareBanner'), shareBannerNote: $('shareBannerNote'),
     btnSaveSettings: $('btnSaveSettings'), btnCloseSettings: $('btnCloseSettings'),
     btnClearGemini: $('btnClearGemini'), btnClearTavily: $('btnClearTavily'),
     saveState: $('saveState'), toast: $('toast')
   };
 
-  var state = { busy: false, plan: null, topic: '', demo: false, sources: null, cover: null };
+  var state = { busy: false, plan: null, topic: '', demo: false, sources: null, cover: null, readOnly: false, sharedForm: null, sharedMeta: null };
 
   var store = {
     get: function (k, d) { try { var v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
@@ -327,21 +318,65 @@
       title: { type: 'string', description: 'عنوان البحث بصيغة أكاديمية' },
       mainQuestion: { type: 'string', description: 'سؤال البحث الرئيسي' },
       scopeNote: { type: 'string', description: 'سطر يحدد حدود البحث' },
-      introduction: { type: 'array', items: { type: 'string' }, description: '4 إلى 6 نقاط للمقدمة' },
+      abstract: { type: 'string', description: 'ملخص من 3 إلى 5 جمل: المشكلة، الطريقة، أهم نتيجة، التوصية' },
+      introduction: { type: 'array', items: { type: 'string' }, description: '3 إلى 5 فقرات للمقدمة' },
+      problem: { type: 'string', description: 'مشكلة البحث في جملتين' },
+      importance: { type: 'array', items: { type: 'string' }, description: '2 إلى 4 نقاط لأهمية البحث' },
+      questions: { type: 'array', items: { type: 'string' }, description: '3 إلى 5 أسئلة بحثية فرعية' },
+      objectives: { type: 'array', items: { type: 'string' }, description: '3 إلى 5 أهداف تبدأ بفعل' },
+      hypotheses: { type: 'array', items: { type: 'string' }, description: '2 إلى 4 فرضيات قابلة للاختبار' },
       researches: {
         type: 'array',
-        description: 'خمسة أبحاث فردية بالظبط',
+        description: 'خمسة محاور بحثية بالظبط، كل محور لطالب ولسؤال فرعي',
         items: {
           type: 'object',
           properties: {
-            title: { type: 'string', description: 'عنوان البحث الفردي' },
-            question: { type: 'string', description: 'سؤال هذا البحث' },
+            title: { type: 'string', description: 'عنوان المحور' },
+            question: { type: 'string', description: 'السؤال الفرعي لهذا المحور' },
+            years: { type: 'string', description: 'المدى الزمني اللي بيغطيه المحور، مثال: 2015-2020' },
             points: { type: 'array', items: { type: 'string' }, description: '4 إلى 5 نقاط' }
           },
           required: ['title', 'question', 'points']
         }
       },
-      conclusion: { type: 'array', items: { type: 'string' }, description: '3 إلى 5 نقاط للخاتمة' },
+      methodology: {
+        type: 'object',
+        description: 'المنهجية وإجراءات الدراسة',
+        properties: {
+          approach: { type: 'string', description: 'اسم المنهج، مثال: المنهج الوصفي التحليلي الوثائقي' },
+          tools: { type: 'array', items: { type: 'string' }, description: '2 إلى 4 أدوات جمع بيانات' },
+          sample: { type: 'string', description: 'العينة أو مجتمع الدراسة أو الفترة الزمنية' },
+          ethics: { type: 'array', items: { type: 'string' }, description: '2 إلى 4 ضوابط أخلاقية' }
+        },
+        required: ['approach', 'tools', 'ethics']
+      },
+      results: { type: 'array', items: { type: 'string' }, description: '3 إلى 6 نتائج' },
+      resultsMatrix: {
+        type: 'array',
+        description: '3 إلى 5 صفوف لمصفوفة النتائج، كل صف مربوط بمحور',
+        items: {
+          type: 'object',
+          properties: {
+            axis: { type: 'string', description: 'اسم المحور' },
+            finding: { type: 'string', description: 'النتيجة الأساسية في سطر' },
+            evidence: { type: 'string', description: 'نوع الدليل اللي بيسند النتيجة: تقرير منشور، مقال، إحصاء رسمي — من غير أسماء مصادر مختلقة' }
+          },
+          required: ['axis', 'finding', 'evidence']
+        }
+      },
+      discussion: { type: 'array', items: { type: 'string' }, description: '3 إلى 6 نقاط تحليل ومناقشة' },
+      conclusion: { type: 'array', items: { type: 'string' }, description: '3 إلى 5 نقاط للاستنتاج' },
+      recommendations: { type: 'array', items: { type: 'string' }, description: '3 إلى 5 توصيات عملية' },
+      reflection: {
+        type: 'object',
+        description: 'التأمل الذاتي للفريق',
+        properties: {
+          lessons: { type: 'array', items: { type: 'string' }, description: '2 إلى 4 دروس مستفادة' },
+          strengths: { type: 'array', items: { type: 'string' }, description: '2 إلى 4 جوانب قوة' },
+          improvements: { type: 'array', items: { type: 'string' }, description: '2 إلى 4 جوانب تحسين مستقبلية' }
+        },
+        required: ['lessons', 'strengths', 'improvements']
+      },
       keywords: { type: 'array', items: { type: 'string' }, description: '2 إلى 4 مصطلحات قصيرة' },
       searchQueries: { type: 'array', items: { type: 'string' }, description: 'استعلامات بحث قصيرة' },
       timeline: {
@@ -356,7 +391,7 @@
         }
       }
     },
-    required: ['title', 'mainQuestion', 'introduction', 'researches', 'conclusion', 'timeline', 'searchQueries']
+    required: ['title', 'mainQuestion', 'abstract', 'introduction', 'problem', 'questions', 'researches', 'methodology', 'results', 'conclusion', 'recommendations', 'timeline', 'searchQueries']
   };
 
   function upperTypes(node) {
@@ -377,13 +412,17 @@
       'قواعد ثابتة:',
       '- عربية فصحى واضحة ومباشرة، من غير مقدمات ولا اعتذارات ولا خاتمة كلامية.',
       '- السؤال الرئيسي: سؤال واحد محدد قابل للبحث، مش عنوان.',
-      '- researches: خمسة أبحاث فردية بالظبط (مش أقل ولا أكتر)، كل واحد لطالب مختلف، وكل واحد: عنوان + سؤال + 4 إلى 5 نقاط تغطي صفحتين كتابة.',
-      '- introduction: من 4 إلى 6 نقاط تشرح إيه اللي البحث هيعمله وليه مهم.',
-      '- conclusion: من 3 إلى 5 نقاط لخلاصة ونتائج وتوصيات.',
-      '- timeline: من 4 إلى 6 مراحل بفترات واقعية (اليوم 1-2، الأسبوع الأول…) وتوزّع الأبحاث الخمسة على المراحل.',
-      '- keywords: من 2 إلى 4 مصطلحات قصيرة (كلمتين لكل واحد بالكتير) تصلح كعناوين موسوعية.',
-      '- searchQueries: من 4 إلى 6 استعلامات قصيرة (2 إلى 5 كلمات). لو الموضوع عربي اكتب أغلبها عربي.',
-      '- متخترعش أرقام ولا إحصاءات ولا أسماء مصادر ولا تواريخ مش مؤكدة. الخطة أسئلة ومحاور، مش وقائع.',
+      '- abstract: ملخص من 3 إلى 5 جمل: المشكلة، الطريقة، أهم نتيجة، التوصية.',
+      '- problem: مشكلة البحث في جملتين. importance: من 2 إلى 4 نقاط.',
+      '- questions: من 3 إلى 5 أسئلة فرعية. objectives: من 3 إلى 5 أهداف تبدأ بفعل. hypotheses: من 2 إلى 4 فرضيات.',
+      '- researches: خمسة محاور بالظبط (مش أقل ولا أكتر)، كل واحد لطالب مختلف، وكل واحد: عنوان + سؤال فرعي + مدى زمني + 4 إلى 5 نقاط تغطي صفحتين كتابة.',
+      '- methodology: اسم المنهج بالاسم (زي المنهج الوصفي التحليلي الوثائقي أو شبه التجريبي) + أدوات جمع البيانات + العينة أو الفترة + الضوابط الأخلاقية.',
+      '- results: من 3 إلى 6 نتائج. resultsMatrix: من 3 إلى 5 صفوف تربط كل محور بنتيجته ونوع الدليل اللي بيسندها.',
+      '- discussion: من 3 إلى 6 نقاط تحليل ومناقشة. conclusion: من 3 إلى 5 نقاط. recommendations: من 3 إلى 5 توصيات.',
+      '- reflection: دروس مستفادة + جوانب قوة + جوانب تحسين مستقبلية (من 2 إلى 4 لكل واحد).',
+      '- timeline: من 4 إلى 6 مراحل بفترات واقعية (اليوم 1-2، الأسبوع الأول…) وتوزّع المحاور الخمسة على المراحل.',
+      '- keywords: من 2 إلى 4 مصطلحات قصيرة. searchQueries: من 4 إلى 6 استعلامات قصيرة (2 إلى 5 كلمات).',
+      '- متخترعش أرقام ولا إحصاءات ولا أسماء مصادر ولا تواريخ مش مؤكدة. الخطة أسئلة ومحاور، مش وقائع. في evidence اكتب نوع الدليل بس (تقرير منشور، إحصاء رسمي، مقال) من غير اسم مصدر مختلق.',
       '- كل النصوص من غير Markdown ولا نجوم ولا شرطات في أول السطر.'
     ].join('\n');
   }
@@ -405,6 +444,7 @@
       'الصف/السنة: ' + (meta.grade || 'الثاني الثانوي'),
       sizeLine,
       'هيكل البحث النهائي: ' + sys.structure + '.',
+      'هيكل الورقة اللي بتتسلّم: ملخص، مقدمة ومشكلة البحث وأهميته، الأسئلة والأهداف والفرضيات، الإطار النظري على خمسة محاور، المنهجية والأدوات والضوابط الأخلاقية، عرض النتائج، التحليل والمناقشة، الاستنتاج والتوصيات والتأمل الذاتي، المراجع APA 7، استمارة الإفصاح عن استخدام أدوات الذكاء الاصطناعي.',
       '',
       'توزيع المادة على الأبحاث الخمسة: ' + subj.scope,
       'لغة البحث: ' + (meta.lang === 'en' ? 'الإنجليزية' : 'العربية')
@@ -420,25 +460,64 @@
       return arr(v).map(function (x) { return typeof x === 'string' ? x : (x && x.text) || ''; })
         .map(function (x) { return x.trim(); }).filter(Boolean);
     };
+    var str = function (v) { return String(v == null ? '' : v).trim(); };
+    var meth = p.methodology || {};
+    var refl = p.reflection || {};
     return {
-      title: String(p.title || state.topic).trim(),
-      mainQuestion: String(p.mainQuestion || '').trim(),
-      scopeNote: String(p.scopeNote || '').trim(),
+      title: str(p.title) || state.topic,
+      mainQuestion: str(p.mainQuestion),
+      scopeNote: str(p.scopeNote),
+      abstract: str(p.abstract),
       introduction: strs(p.introduction),
+      problem: str(p.problem),
+      importance: strs(p.importance),
+      questions: strs(p.questions),
+      objectives: strs(p.objectives),
+      hypotheses: strs(p.hypotheses),
       researches: arr(p.researches).map(function (r) {
         return {
-          title: String((r && r.title) || '').trim(),
-          question: String((r && r.question) || '').trim(),
+          title: str(r && r.title),
+          question: str(r && r.question),
+          years: str(r && r.years),
           points: strs(r && r.points)
         };
       }).filter(function (r) { return r.title; }).slice(0, 5),
+      methodology: {
+        approach: str(meth.approach),
+        tools: strs(meth.tools),
+        sample: str(meth.sample),
+        ethics: strs(meth.ethics)
+      },
+      results: strs(p.results),
+      resultsMatrix: arr(p.resultsMatrix).map(function (r) {
+        return { axis: str(r && r.axis), finding: str(r && r.finding), evidence: str(r && r.evidence) };
+      }).filter(function (r) { return r.axis || r.finding; }).slice(0, 6),
+      discussion: strs(p.discussion),
       conclusion: strs(p.conclusion),
+      recommendations: strs(p.recommendations),
+      reflection: {
+        lessons: strs(refl.lessons),
+        strengths: strs(refl.strengths),
+        improvements: strs(refl.improvements)
+      },
       keywords: strs(p.keywords),
       searchQueries: strs(p.searchQueries),
       timeline: arr(p.timeline).map(function (t) {
-        return { period: String((t && t.period) || '').trim(), tasks: strs(t && t.tasks) };
+        return { period: str(t && t.period), tasks: strs(t && t.tasks) };
       }).filter(function (t) { return t.period || t.tasks.length; })
     };
+  }
+
+  function ensurePlanShape(plan) {
+    if (!plan) return plan;
+    var n = normalizePlan(plan);
+    n.subjectKey = plan.subjectKey;
+    n.grade = plan.grade;
+    n.pages = plan.pages;
+    n.demo = plan.demo;
+    n.formReasons = plan.formReasons;
+    n.formOutcomes = plan.formOutcomes;
+    return n;
   }
 
   function requestPlan(topic, meta) {
@@ -463,7 +542,7 @@
       function () {
         var plain = JSON.parse(JSON.stringify(payload));
         delete plain.generationConfig.responseJsonSchema;
-        plain.contents[0].parts[0].text += '\n\nرجّع JSON بس بالحقول دي: title, mainQuestion, scopeNote, introduction[], researches[{title, question, points[]}], conclusion[], keywords[], searchQueries[], timeline[{period, tasks[]}].';
+        plain.contents[0].parts[0].text += '\n\nرجّع JSON بس بالحقول دي: title, mainQuestion, scopeNote, abstract, introduction[], problem, importance[], questions[], objectives[], hypotheses[], researches[{title, question, years, points[]}], methodology{approach, tools[], sample, ethics[]}, results[], resultsMatrix[{axis, finding, evidence}], discussion[], conclusion[], recommendations[], reflection{lessons[], strengths[], improvements[]}, keywords[], searchQueries[], timeline[{period, tasks[]}].';
         return postGemini(plain, modelId());
       }
     ];
@@ -488,15 +567,53 @@
     return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   }
   function wait(ms) { return new Promise(function (r) { setTimeout(r, reduceMotion() ? 0 : ms); }); }
+  /* ------------------------- طبقة اتجاه النص (bidi) ------------------------- */
+  var AR_RE = /[\u0600-\u06FF]/;
+  var RLM = '\u200F', LRM = '\u200E';
+
+  function arabizePunct(s) {
+    var out = '';
+    for (var i = 0; i < s.length; i++) {
+      var ch = s.charAt(i);
+      var prev = s.charAt(i - 1), next = s.charAt(i + 1);
+      var nearAr = AR_RE.test(prev) || AR_RE.test(next);
+      if (ch === ',' && nearAr) out += '،';
+      else if (ch === ';' && nearAr) out += '؛';
+      else if (ch === '?' && nearAr) out += '؟';
+      else out += ch;
+    }
+    return out;
+  }
+
+  function bidiText(value) {
+    var t = value == null ? '' : String(value);
+    if (!AR_RE.test(t)) return t;
+    t = arabizePunct(t);
+    t = t.replace(/(\u200E?)(\d{4})\s*[-\u2013\u2014]\s*(\d{4})(\u200E?)/g,
+      function (m, a, b, c, d) { return (a || LRM) + b + '\u2013' + c + (d || LRM); });
+    t = t.replace(/\s*[\u2014\u2013]\s*/g, '\u060C ');
+    t = t.replace(/\(([^()]*)\)/g, function (m, inner) {
+      var mark = AR_RE.test(inner) ? RLM : LRM;
+      return mark + '(' + inner + ')' + mark;
+    });
+    t = t.replace(/(^|[^\u0600-\u06FF\u200E\u200F])([A-Za-z][A-Za-z0-9&+.\-\/]*(?:\s+[A-Za-z0-9][A-Za-z0-9&+.\-\/]*)*)/g,
+      function (m, pre, latin) { return pre + LRM + latin + LRM; });
+    return t;
+  }
+
+  function tx(value) { return bidiText(value); }
+
   function mk(tag, cls, text) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
-    if (text != null) n.textContent = text;
+    if (text != null) n.textContent = typeof text === 'string' ? bidiText(text) : text;
     return n;
   }
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function clearBody() {
     el.sheetBody.innerHTML = '';
+    if (el.researchBody) { el.researchBody.innerHTML = ''; el.researchBody.hidden = true; }
+    if (el.tabResearch) el.tabResearch.hidden = true;
     if (el.voltBlock) el.voltBlock.hidden = true;
     if (el.tabForm) el.tabForm.hidden = true;
     if (el.formPanel) el.formPanel.hidden = true;
@@ -519,6 +636,10 @@
     if (sys.label) bits.push(sys.label);
     var tr = trackInfo();
     if (tr) bits.push(tr.label);
+    var cov = state.readOnly
+      ? { school: (state.sharedForm && state.sharedForm.school) || '' }
+      : coverData();
+    if (cov.school) bits.push(cov.school);
     if (plan && plan.subjectKey) bits.push(subjectLabel(plan.subjectKey));
     if (plan && plan.grade) bits.push(plan.grade);
     if (plan && plan.pages) bits.push(plan.pages + ' صفحة');
@@ -534,7 +655,7 @@
   function sectionNode(num, title, bodyNode, tagText) {
     var sec = mk('section', 'sec reveal');
     var head = mk('div', 'sec-head');
-    head.appendChild(mk('span', 'sec-num', pad2(num)));
+    if (num != null) head.appendChild(mk('span', 'sec-num', pad2(num)));
     head.appendChild(mk('h3', null, title));
     if (tagText) head.appendChild(mk('span', 'sec-tag', tagText));
     sec.appendChild(head);
@@ -550,6 +671,91 @@
   }
 
   var ORDINALS = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس'];
+  var ORDINALS_F = ['الأولى', 'الثانية', 'الثالثة', 'الرابعة', 'الخامسة'];
+
+  var PAPER_TOC = [
+    'الملخص',
+    'المقدمة ومشكلة البحث وأهميته',
+    'الأسئلة البحثية والأهداف والفرضيات',
+    'الإطار النظري والمادة العلمية',
+    'المنهجية وإجراءات الدراسة والأدوات والضوابط الأخلاقية',
+    'عرض النتائج',
+    'التحليل والمناقشة',
+    'الاستنتاج والتوصيات والتأمل الذاتي',
+    'قائمة المراجع (APA 7)',
+    'استمارة الإفصاح عن استخدام أدوات الذكاء الاصطناعي'
+  ];
+  var TABLES_TOC = [
+    { n: '١', t: 'توزيع الأسئلة الفرعية والأدوار على أعضاء الفريق', where: 'القسم ٣' },
+    { n: '٢', t: 'مصفوفة النتائج التحليلية المستخلصة من فصول البحث', where: 'القسم ٦' },
+    { n: '٣', t: 'بيان الإفصاح عن استخدام الأدوات الرقمية والذكاء الاصطناعي', where: 'القسم ١٠' }
+  ];
+  var AI_COLS = [
+    { k: 'tool', h: 'الأداة / الخدمة' },
+    { k: 'purpose', h: 'الغرض من الاستخدام' },
+    { k: 'stage', h: 'المرحلة' },
+    { k: 'check', h: 'كيف تحقّق الفريق من المحتوى' }
+  ];
+
+  function defaultAiRows() {
+    return [{
+      tool: 'مِحبرة (مساعد بحث بالذكاء الاصطناعي)',
+      purpose: 'تخطيط البحث وترتيب المحاور وصياغة مسودة الأسئلة والنقاط',
+      stage: 'التخطيط والصياغة',
+      check: 'الفريق راجع كل نص وعدّله قبل التسليم، والمسؤولية النهائية على الفريق'
+    }];
+  }
+
+  function currentFollowData() {
+    try {
+      if (state.follow && state.follow.students) return state.follow;
+      var d = state.sharedForm || loadFollow();
+      if (d && d.students) { state.follow = d; return d; }
+    } catch (e) { /* ignore */ }
+    try { return defaultFollow(); } catch (e2) { return { students: [], aiRows: defaultAiRows() }; }
+  }
+
+  function aiRowsRef() {
+    var f = currentFollowData();
+    if (!Array.isArray(f.aiRows) || !f.aiRows.length) f.aiRows = defaultAiRows();
+    return f.aiRows;
+  }
+
+  function listNode(items, cls) {
+    var ul = mk('ul', cls || 'mini-list');
+    (items || []).forEach(function (x) { ul.appendChild(mk('li', null, x)); });
+    return ul;
+  }
+
+  function subBlock(title, node) {
+    var box = mk('div', 'sub-block');
+    box.appendChild(mk('p', 'mini-head', title));
+    box.appendChild(node);
+    return box;
+  }
+
+  function tableCaption(num, title) {
+    return mk('p', 'pt-cap', 'جدول (' + num + '): ' + title);
+  }
+
+  function paperTable(head, rows, cls) {
+    var wrap = mk('div', 'pt-wrap');
+    var tbl = mk('table', 'pt' + (cls ? ' ' + cls : ''));
+    var thead = document.createElement('thead');
+    var tr = document.createElement('tr');
+    head.forEach(function (h) { tr.appendChild(mk('th', null, h)); });
+    thead.appendChild(tr);
+    tbl.appendChild(thead);
+    var tbody = document.createElement('tbody');
+    rows.forEach(function (r) {
+      var row = document.createElement('tr');
+      r.forEach(function (c) { row.appendChild(mk('td', null, c == null ? '' : c)); });
+      tbody.appendChild(row);
+    });
+    tbl.appendChild(tbody);
+    wrap.appendChild(tbl);
+    return wrap;
+  }
 
   function indexNode(plan) {
     var box = mk('div', 'index-list');
@@ -604,6 +810,235 @@
     return wrap;
   }
 
+  function frontMatterNode() {
+    var wrap = mk('div', 'front');
+    var a = mk('div', 'front-block');
+    a.appendChild(mk('p', 'mini-head', 'فهرس المحتويات'));
+    var list = mk('div', 'index-list');
+    PAPER_TOC.forEach(function (t, i) {
+      var row = mk('div', 'index-row');
+      row.appendChild(mk('b', null, arNum(i + 1)));
+      row.appendChild(mk('span', null, t));
+      row.appendChild(mk('i', null, ''));
+      list.appendChild(row);
+    });
+    a.appendChild(list);
+    var b = mk('div', 'front-block');
+    b.appendChild(mk('p', 'mini-head', 'فهرس الجداول'));
+    var l2 = mk('div', 'index-list idx-tables');
+    TABLES_TOC.forEach(function (t) {
+      var row = mk('div', 'index-row');
+      row.appendChild(mk('b', null, 'جدول ' + t.n));
+      row.appendChild(mk('span', null, t.t));
+      row.appendChild(mk('i', null, t.where));
+      l2.appendChild(row);
+    });
+    b.appendChild(l2);
+    wrap.appendChild(a);
+    wrap.appendChild(b);
+    return wrap;
+  }
+
+  function abstractNode(plan) {
+    var wrap = mk('div');
+    wrap.appendChild(mk('p', 'abstract-text', plan.abstract || '—'));
+    if (plan.keywords.length) {
+      var row = mk('div', 'kw-row');
+      row.appendChild(mk('span', 'kw-label', 'الكلمات المفتاحية:'));
+      plan.keywords.forEach(function (k) { row.appendChild(mk('span', 'kw', k)); });
+      wrap.appendChild(row);
+    }
+    return wrap;
+  }
+
+  function introNode(plan) {
+    var wrap = mk('div');
+    var paras = mk('div', 'para-list');
+    plan.introduction.forEach(function (t) { paras.appendChild(mk('p', 'para', t)); });
+    if (paras.childNodes.length) wrap.appendChild(paras);
+    if (plan.problem) wrap.appendChild(subBlock('مشكلة البحث', mk('p', 'para', plan.problem)));
+    if (plan.importance.length) wrap.appendChild(subBlock('أهمية البحث', listNode(plan.importance)));
+    return wrap;
+  }
+
+  function teamRows() {
+    var f = currentFollowData();
+    var rows = [];
+    (f.students || []).forEach(function (st, i) {
+      if (!st || (!st.name && !st.subQ)) return;
+      var r = (state.plan && state.plan.researches[i]) || {};
+      rows.push([
+        arNum(rows.length + 1),
+        st.name || ('الطالب ' + arNum(i + 1)),
+        st.role || (rows.length === 0 ? 'قائد الفريق' : 'عضو فريق'),
+        st.subQ || r.question || '—',
+        'المرحلة ' + (ORDINALS_F[i] || arNum(i + 1))
+      ]);
+    });
+    return rows;
+  }
+
+  function questionsNode(plan) {
+    var wrap = mk('div');
+    if (plan.questions.length) wrap.appendChild(subBlock('الأسئلة البحثية الفرعية', listNode(plan.questions)));
+    if (plan.objectives.length) wrap.appendChild(subBlock('أهداف البحث', listNode(plan.objectives)));
+    if (plan.hypotheses.length) wrap.appendChild(subBlock('فرضيات البحث', listNode(plan.hypotheses)));
+    var rows = teamRows();
+    if (rows.length) {
+      var t1 = mk('div', 'pt-block');
+      t1.appendChild(tableCaption('١', TABLES_TOC[0].t));
+      t1.appendChild(paperTable(['م', 'اسم الطالب', 'الدور', 'السؤال الفرعي المسؤول عنه', 'المحور'], rows, 'pt-team'));
+      t1.id = 'teamTable';
+      wrap.appendChild(t1);
+    }
+    return wrap;
+  }
+
+  function theoryNode(plan) {
+    var box = mk('div', 'res-list');
+    plan.researches.forEach(function (r, i) {
+      var block = mk('div', 'res-block');
+      var head = mk('div', 'res-head');
+      head.appendChild(mk('span', 'res-num', 'المرحلة ' + (ORDINALS_F[i] || arNum(i + 1))));
+      head.appendChild(mk('span', 'res-title', r.title));
+      if (r.years) head.appendChild(mk('span', 'res-years', '(' + r.years + ')'));
+      block.appendChild(head);
+      if (r.question) block.appendChild(mk('p', 'res-q', r.question));
+      if (r.points.length) block.appendChild(listNode(r.points, 'res-points'));
+      box.appendChild(block);
+    });
+    return box;
+  }
+
+  function methodNode(plan) {
+    var m = plan.methodology || {};
+    var wrap = mk('div');
+    if (m.approach) {
+      var line = mk('p', 'method-line');
+      line.appendChild(mk('b', null, 'المنهج: '));
+      line.appendChild(document.createTextNode(m.approach));
+      wrap.appendChild(line);
+    }
+    if (m.tools.length) {
+      var chips = mk('div', 'kw-row');
+      chips.appendChild(mk('span', 'kw-label', 'أدوات جمع البيانات:'));
+      m.tools.forEach(function (t) { chips.appendChild(mk('span', 'kw', t)); });
+      wrap.appendChild(chips);
+    }
+    if (m.sample) wrap.appendChild(subBlock('العينة أو مجتمع الدراسة', mk('p', 'para', m.sample)));
+    if (m.ethics.length) wrap.appendChild(subBlock('الضوابط الأخلاقية', listNode(m.ethics)));
+    return wrap;
+  }
+
+  function resultsNode(plan) {
+    var wrap = mk('div');
+    if (plan.results.length) wrap.appendChild(subBlock('النتائج', listNode(plan.results)));
+    if (plan.resultsMatrix.length) {
+      var t2 = mk('div', 'pt-block');
+      t2.appendChild(tableCaption('٢', TABLES_TOC[1].t));
+      t2.appendChild(paperTable(['المحور', 'النتيجة الأساسية', 'الدليل'], plan.resultsMatrix.map(function (r) {
+        return [r.axis, r.finding, r.evidence];
+      }), 'pt-matrix'));
+      wrap.appendChild(t2);
+    }
+    return wrap;
+  }
+
+  function conclusionNode(plan) {
+    var wrap = mk('div');
+    if (plan.conclusion.length) wrap.appendChild(subBlock('الاستنتاج', listNode(plan.conclusion)));
+    if (plan.recommendations.length) wrap.appendChild(subBlock('التوصيات', listNode(plan.recommendations)));
+    var rf = plan.reflection || {};
+    var groups = [
+      { t: 'الدروس المستفادة', v: rf.lessons },
+      { t: 'جوانب القوة', v: rf.strengths },
+      { t: 'جوانب التحسين المستقبلية', v: rf.improvements }
+    ].filter(function (g) { return g.v && g.v.length; });
+    if (groups.length) {
+      var cols = mk('div', 'three-col');
+      groups.forEach(function (g) { cols.appendChild(subBlock(g.t, listNode(g.v))); });
+      wrap.appendChild(subBlock('التأمل الذاتي', cols));
+    }
+    return wrap;
+  }
+
+  function disclosureNode() {
+    var wrap = mk('div');
+    wrap.appendChild(tableCaption('٣', TABLES_TOC[2].t));
+    var rows = aiRowsRef();
+    var table = mk('table', 'pt pt-ai');
+    var thead = document.createElement('thead');
+    var tr = document.createElement('tr');
+    AI_COLS.forEach(function (c) { tr.appendChild(mk('th', null, c.h)); });
+    if (!state.readOnly) tr.appendChild(mk('th', 'pt-del-col', ''));
+    thead.appendChild(tr);
+    table.appendChild(thead);
+    var tbody = document.createElement('tbody');
+
+    function drawRows() {
+      tbody.innerHTML = '';
+      rows.forEach(function (row, ri) {
+        var trEl = document.createElement('tr');
+        AI_COLS.forEach(function (c) {
+          var td = mk('td', null, row[c.k] || '');
+          td.contentEditable = state.readOnly ? 'false' : 'true';
+          td.spellcheck = false;
+          td.dataset.k = c.k;
+          if (!state.readOnly) {
+            td.addEventListener('input', function () {
+              rows[ri][c.k] = td.textContent.trim();
+              state.follow = state.follow || {};
+              state.follow.aiRows = rows;
+              scheduleFollowSave();
+            });
+          }
+          trEl.appendChild(td);
+        });
+        if (!state.readOnly) {
+          var tdDel = mk('td', 'pt-del-col');
+          var del = mk('button', 'pt-del', '✕');
+          del.type = 'button';
+          del.title = 'احذف الصف';
+          del.addEventListener('click', function () {
+            if (rows.length === 1) { toast('سيب صف واحد على الأقل في بيان الإفصاح.', true); return; }
+            rows.splice(ri, 1);
+            state.follow = state.follow || {};
+            state.follow.aiRows = rows;
+            scheduleFollowSave();
+            drawRows();
+          });
+          tdDel.appendChild(del);
+          trEl.appendChild(tdDel);
+        }
+        tbody.appendChild(trEl);
+      });
+    }
+    drawRows();
+    table.appendChild(tbody);
+    var scroll = mk('div', 'pt-wrap');
+    scroll.appendChild(table);
+    wrap.appendChild(scroll);
+
+    if (!state.readOnly) {
+      var tools = mk('div', 'pt-actions');
+      var add = mk('button', 'link-btn', '+ ضيف أداة تانية');
+      add.type = 'button';
+      add.addEventListener('click', function () {
+        rows.push({ tool: '', purpose: '', stage: '', check: '' });
+        state.follow = state.follow || {};
+        state.follow.aiRows = rows;
+        scheduleFollowSave();
+        drawRows();
+        var last = tbody.lastChild;
+        if (last && last.firstChild) last.firstChild.focus();
+      });
+      tools.appendChild(add);
+      scroll.appendChild(tools);
+    }
+    wrap.appendChild(mk('p', 'pt-note', 'الصف الأول بيتولّد تلقائيًا لأن مِحبرة اتستخدمت في التخطيط والصياغة. عدّل الصفوف أو ضيف الأدوات اللي فريقك استخدمها فعلاً قبل التسليم.'));
+    return wrap;
+  }
+
   function timelineNode(plan) {
     var ol = mk('ol', 'timeline');
     plan.timeline.forEach(function (t) {
@@ -621,11 +1056,35 @@
 
   var KIND_LABEL = { web: 'موقع', wiki: 'موسوعة', paper: 'ورقة بحثية' };
 
+  function apaEntry(item) {
+    var site = (item.site || item.domain || '').trim();
+    var year = (item.year || '').trim();
+    var title = (item.title || item.url || '').trim().replace(/\s+/g, ' ');
+    title = title.replace(/[\s.،,]+$/, '');
+    var y = year ? '(' + year + ').' : '(n.d.).';
+    var parts = [];
+    if (site) parts.push(site + '.');
+    parts.push(y);
+    if (title) parts.push(/[.!?؟]$/.test(title) ? title : title + '.');
+    return parts.join(' ');
+  }
+
+  function isLatinText(t) { return !!t && !AR_RE.test(t); }
+
+  function apaSortKey(item) {
+    return ((item.site || item.domain || '') + ' ' + (item.title || '')).toLowerCase();
+  }
+
   function sourceRow(item, i) {
     var row = mk('div', 'src');
-    row.appendChild(mk('span', 'src-idx', pad2(i + 1)));
-    var a = mk('a', 'src-title', item.title || item.url);
+    row.appendChild(mk('span', 'src-idx', arNum(i + 1)));
+    var entryTxt = apaEntry(item);
+    var entry = mk('p', 'src-apa' + (isLatinText(entryTxt) ? ' ltr' : ''), entryTxt);
+    if (isLatinText(entryTxt)) entry.setAttribute('dir', 'ltr');
+    row.appendChild(entry);
+    var a = mk('a', 'src-title', item.url || '');
     a.href = item.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    a.textContent = item.url;
     row.appendChild(a);
     var meta = mk('div', 'src-meta');
     if (item.site || item.domain) meta.appendChild(mk('span', 'src-domain', item.site || item.domain));
@@ -634,7 +1093,6 @@
     if (item.meta) meta.appendChild(mk('span', null, item.meta));
     row.appendChild(meta);
     if (item.snippet) row.appendChild(mk('p', 'src-snippet', item.snippet));
-    row.appendChild(mk('span', 'src-url', item.url));
     return row;
   }
 
@@ -649,12 +1107,17 @@
     container.innerHTML = '';
     if (!result || !result.items || !result.items.length) {
       container.appendChild(srcStateNode('warn', (result && result.note) || 'مفيش مصادر للموضوع ده.'));
+      container.appendChild(mk('p', 'pt-note', 'قائمة المراجع بتتبني من المصادر اللي مِحبرة جابتها. من غير مصادر مفيش مراجع تتكتب.'));
       return;
     }
     if (result.note) container.appendChild(srcStateNode('warn', result.note));
+    var items = result.items.slice().sort(function (a, b) {
+      return apaSortKey(a).localeCompare(apaSortKey(b), 'ar');
+    });
     var list = mk('div', 'src-list');
-    result.items.forEach(function (it, i) { list.appendChild(sourceRow(it, i)); });
+    items.forEach(function (it, i) { list.appendChild(sourceRow(it, i)); });
     container.appendChild(list);
+    container.appendChild(mk('p', 'pt-note', 'المراجع بأسلوب APA 7 ومرتّبة أبجديًا. اللي من غير سنة مكتوب (n.d.)، واللي من غير مؤلف مكتوب باسم الموقع. راجعها وأضف اللي ناقص قبل التسليم.'));
   }
 
   function resetSteps() {
@@ -677,6 +1140,8 @@
 
   async function paint(plan, opts) {
     opts = opts || {};
+    plan = ensurePlanShape(plan);
+    state.plan = plan;
     clearBody();
     setTitle(plan.title || state.topic);
     setMeta(plan);
@@ -687,14 +1152,31 @@
     if (preloaded) renderSources(sourcesBox, preloaded);
     else sourcesBox.appendChild(srcStateNode('busy', 'بيدوّر على مصادر حقيقية…'));
 
+    /* ============ تبويب «الخطة» ============ */
     var secQ = sectionNode(1, 'السؤال الرئيسي', mainQuestionNode(plan));
     var secIdx = sectionNode(2, 'فهرس البحث', indexNode(plan), (plan.pages || pageTarget()) + ' صفحة');
     var secRes = sectionNode(3, 'الأبحاث الخمسة', researchesNode(plan), plan.researches.length + ' أبحاث');
     var secIntro = sectionNode(4, 'المقدمة والخاتمة', introConclusionNode(plan));
     var secSrc = sectionNode(5, 'المصادر', sourcesBox);
     var secTime = sectionNode(6, 'الخريطة الزمنية', timelineNode(plan), plan.timeline.length + ' مراحل');
+    [secQ, secIdx, secRes, secIntro, secSrc, secTime].forEach(function (n) { el.sheetBody.appendChild(n); });
 
-    [secQ, secIdx, secRes, secIntro, secSrc, secTime].forEach(function (s) { el.sheetBody.appendChild(s); });
+    /* ============ تبويب «البحث» ============ */
+    var rFront = sectionNode(null, 'الفهرس', frontMatterNode());
+    var r1 = sectionNode(1, PAPER_TOC[0], abstractNode(plan), 'Abstract');
+    var r2 = sectionNode(2, PAPER_TOC[1], introNode(plan));
+    var r3 = sectionNode(3, PAPER_TOC[2], questionsNode(plan));
+    var r4 = sectionNode(4, PAPER_TOC[3], theoryNode(plan), plan.researches.length + ' محاور');
+    var r5 = sectionNode(5, PAPER_TOC[4], methodNode(plan));
+    var r6 = sectionNode(6, PAPER_TOC[5], resultsNode(plan));
+    var r7 = sectionNode(7, PAPER_TOC[6], listNode(plan.discussion));
+    var r8 = sectionNode(8, PAPER_TOC[7], conclusionNode(plan));
+    var r9 = sectionNode(9, PAPER_TOC[8], sourcesBox, 'APA 7');
+    var r10 = sectionNode(10, PAPER_TOC[9], disclosureNode(), 'جدول ٣');
+    var researchNodes = [rFront, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10];
+    researchNodes.forEach(function (n) { el.researchBody.appendChild(n); });
+    researchNodes.forEach(function (n) { n.classList.add('on'); });
+    if (el.tabResearch) el.tabResearch.hidden = false;
 
     setStep('read', 'done');
     setStep('question', 'active');
@@ -865,7 +1347,7 @@
     state.sources = item.sources;
     el.topic.value = item.topic;
     el.charCount.textContent = item.topic.length + ' / 300';
-    if (item.trackKey && TRACKS[item.trackKey] && el.track) { el.track.value = item.trackKey; syncTrackField(); }
+    if (item.trackKey && TRACKS[item.trackKey] && el.track) { el.track.value = item.trackKey; syncTrackField(true); }
     if (item.subjectKey) el.subject.value = item.subjectKey;
     el.grade.value = item.grade || '';
     if (item.pages) el.pages.value = item.pages;
@@ -1037,9 +1519,14 @@
       if (!o.ltr) p += '<w:bidi/>';
       p += '<w:spacing w:before="' + (o.before || 0) + '" w:after="' + (o.after == null ? 120 : o.after) +
         '" w:line="' + (o.line || 360) + '" w:lineRule="auto"/>';
-      p += '<w:jc w:val="' + (o.align || (o.ltr ? 'left' : 'both')) + '"/>';
+      var al = o.align || (o.ltr ? 'left' : '');
+      if (al === 'right' && !o.ltr) al = '';
+      if (al) p += '<w:jc w:val="' + al + '"/>';
       p += '</w:pPr>';
-      if (text) p += '<w:r>' + rpr(o) + '<w:t xml:space="preserve">' + escXml(text) + '</w:t></w:r>';
+      if (text) {
+        var shown = o.ltr || o.raw ? text : bidiText(text);
+        p += '<w:r>' + rpr(o) + '<w:t xml:space="preserve">' + escXml(shown) + '</w:t></w:r>';
+      }
       return p + '</w:p>';
     }
 
@@ -1053,8 +1540,49 @@
         '<w:t xml:space="preserve">' + escXml(text) + '</w:t></w:r></w:hyperlink></w:p>';
     }
 
+    var PAGE_W = 9070;
+
+    function cellXml(text, pct, o) {
+      o = o || {};
+      var tcPr = '<w:tcPr><w:tcW w:w="' + Math.round(pct * 50) + '" w:type="pct"/>' +
+        (o.shade ? '<w:shd w:val="clear" w:color="auto" w:fill="F2ECDE"/>' : '') +
+        '<w:vAlign w:val="center"/></w:tcPr>';
+      return '<w:tc>' + tcPr + para(text, {
+        size: o.size || 22, bold: o.bold, align: o.align || 'right',
+        after: 0, line: 280, color: o.color
+      }) + '</w:tc>';
+    }
+
+    function table(rows, widths) {
+      var out = '<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="5000" w:type="pct"/>' +
+        '<w:tblBorders>' +
+        '<w:top w:val="single" w:sz="4" w:space="0" w:color="9A9287"/>' +
+        '<w:left w:val="single" w:sz="4" w:space="0" w:color="9A9287"/>' +
+        '<w:bottom w:val="single" w:sz="4" w:space="0" w:color="9A9287"/>' +
+        '<w:right w:val="single" w:sz="4" w:space="0" w:color="9A9287"/>' +
+        '<w:insideH w:val="single" w:sz="4" w:space="0" w:color="9A9287"/>' +
+        '<w:insideV w:val="single" w:sz="4" w:space="0" w:color="9A9287"/>' +
+        '</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>';
+      widths.forEach(function (w) { out += '<w:gridCol w:w="' + Math.round(PAGE_W * w / 100) + '"/>'; });
+      out += '</w:tblGrid>';
+      rows.forEach(function (r, ri) {
+        out += '<w:tr><w:trPr><w:cantSplit/>' + (ri === 0 ? '<w:tblHeader/>' : '') + '</w:trPr>';
+        r.forEach(function (c, ci) {
+          out += cellXml(c.text, widths[ci], { bold: c.bold, shade: c.shade, align: c.align, size: c.size, color: c.color });
+        });
+        out += '</w:tr>';
+      });
+      out += '</w:tbl>';
+      return out + para('', { after: 100 });
+    }
+
+    function secTitle(t) {
+      return para(t, { size: 28, bold: true, align: 'right', after: 120, keepNext: true, color: '7A2E22' });
+    }
+
     var body = '';
     var subjLabel = subjectLabel(plan.subjectKey);
+    var docKind = model.docKind === 'research' ? 'research' : (model.docKind === 'plan' ? 'plan' : 'research');
 
     /* ---- ملف فردي لطالب واحد ---- */
     if (model.solo) {
@@ -1093,7 +1621,7 @@
           '<w:tc><w:tcPr><w:tcW w:w="1500" w:type="pct"/><w:shd w:val="clear" w:color="auto" w:fill="F2ECDE"/></w:tcPr>' +
           para(r[0], { size: 22, bold: true, after: 0, line: 280 }) + '</w:tc>' +
           '<w:tc><w:tcPr><w:tcW w:w="3500" w:type="pct"/></w:tcPr>' +
-          para(r[1] || '—', { size: 22, after: 0, line: 280 }) + '</w:tc>' +
+          para(r[1] || '', { size: 22, after: 0, line: 280 }) + '</w:tc>' +
           '</w:tr>';
       });
       soloTbl += '</w:tbl>';
@@ -1110,48 +1638,69 @@
 
 
     /* ---- الغلاف: شكل حسب المؤسسة واللقب ---- */
-    var org = orgById(cover.org), rank = rankById(cover.rank);
-    var inst = cover.school || org.name || '';
+    var style = orgStyleFor(cover.school), rank = rankById(cover.rank);
+    var inst = (cover.school || '').trim();
+    var instPara = function (o) { return inst ? para(inst, o) : para('', { after: o.after, line: o.line }); };
     var gradeLabel = rank.id === 'student' ? 'الصف / السنة' : 'الفرقة / السنة';
 
     var names = [cover.student, cover.student2, cover.student3, cover.student4, cover.student5]
       .map(function (n) { return (n || '').trim(); })
       .filter(function (n) { return !!n; });
+    var fmv = model.form || {};
+    var studyType = (plan.methodology && plan.methodology.approach) || '';
+    function coverStudy() {
+      var out = '';
+      if (studyType) out += para('نوع الدراسة: ' + studyType, { size: 26, bold: true, align: 'center', after: 90, line: 300 });
+      if (plan.mainQuestion) out += para('السؤال البحثي الرئيسي: ' + plan.mainQuestion, { size: 25, align: 'center', after: 150, line: 300, color: '33302B' });
+      return out;
+    }
+    function fmtIso(d) {
+      var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || ''));
+      return m ? (m[3] + '/' + m[2] + '/' + m[1]) : '';
+    }
+    var dueTxt = fmtIso(fmv.due);
+    function coverDue(size, after) {
+      return dueTxt ? para('تاريخ التسليم: ' + dueTxt, { size: size || 27, align: 'center', after: after || 90, line: 300 }) : '';
+    }
     var count = parseInt(cover.count, 10);
     if (!count || count < 1) count = names.length || 1;
 
     function namesBlock(after) {
       if (names.length === 1) {
-        return para(rank.prefix + ': ' + names[0], { size: 30, bold: true, align: 'center', after: after, line: 300 });
+        return para(rank.prefix + ': ' + names[0] + ' (قائد الفريق)', { size: 30, bold: true, align: 'center', after: after, line: 300 });
       }
       if (names.length > 1) {
         var out = para(rank.plural + ':', { size: 29, bold: true, align: 'center', after: 40, line: 300 });
         names.forEach(function (n, i) {
-          out += para(arNum(i + 1) + '. ' + n, { size: 28, bold: true, align: 'center', after: i === names.length - 1 ? after : 30, line: 300 });
+          var nm = i === 0 ? (n + ' (قائد الفريق)') : n;
+          out += para(arNum(i + 1) + '. ' + nm, { size: 28, bold: true, align: 'center', after: i === names.length - 1 ? after : 30, line: 300 });
         });
         return out;
       }
       return para('عدد الطلاب: ' + arNum(count), { size: 30, bold: true, align: 'center', after: after, line: 300 });
     }
 
-    if (org.style === 'school') {
+    if (style === 'school') {
       body += para('وزارة التربية والتعليم', { size: 22, align: 'center', after: 40, color: '6B6459', line: 280 });
       if (cover.edu) body += para('الإدارة التعليمية: ' + cover.edu, { size: 24, align: 'center', after: 40, color: '33302B', line: 280 });
-      body += para(inst, { size: 38, bold: true, align: 'center', after: 40, line: 300 });
+      body += instPara({ size: 38, bold: true, align: 'center', after: 40, line: 300 });
       body += para('', { after: 620 });
       body += para('بحث بعنوان', { size: 22, align: 'center', after: 120, color: '6B6459', line: 280 });
-      body += para(plan.title, { size: 52, bold: true, align: 'center', after: 620, line: 340 });
+      body += para(plan.title, { size: 52, bold: true, align: 'center', after: 220, line: 340 });
+      body += coverStudy();
       body += namesBlock(120);
       if (rank.degree) body += para(rank.degree, { size: 24, align: 'center', after: 120, color: '6B6459', line: 280 });
       if (plan.grade) body += para(gradeLabel + ': ' + plan.grade, { size: 28, align: 'center', after: 90, line: 300 });
       body += para('المادة: ' + subjLabel, { size: 28, align: 'center', after: 90, line: 300 });
       body += para('تحت إشراف: ' + cover.supervisor, { size: 28, align: 'center', after: 90, line: 300 });
       body += para('العام الدراسي: ' + cover.year, { size: 28, align: 'center', after: 90, line: 300 });
-    } else if (org.style === 'university') {
-      body += para(inst, { size: 40, bold: true, align: 'center', after: 60, line: 300 });
+      body += coverDue();
+    } else if (style === 'university') {
+      body += instPara({ size: 40, bold: true, align: 'center', after: 60, line: 300 });
       body += para('', { rule: true, after: 420 });
       body += para('بحث بعنوان', { size: 22, align: 'center', after: 160, color: '6B6459', line: 280 });
-      body += para(plan.title, { size: 50, bold: true, align: 'center', after: 420, line: 340, box: true });
+      body += para(plan.title, { size: 50, bold: true, align: 'center', after: 240, line: 340, box: true });
+      body += coverStudy();
       if (rank.degree) body += para(rank.degree, { size: 26, align: 'center', after: 160, color: '6B6459', line: 300 });
       body += namesBlock(140);
       if (plan.grade) body += para(gradeLabel + ': ' + plan.grade, { size: 27, align: 'center', after: 90, line: 300 });
@@ -1159,21 +1708,25 @@
       body += para('تحت إشراف: ' + cover.supervisor, { size: 27, align: 'center', after: 90, line: 300 });
       body += para('', { after: 520 });
       body += para('العام الجامعي: ' + cover.year, { size: 27, align: 'center', after: 90, line: 300 });
-    } else if (org.style === 'azhar') {
+      body += coverDue();
+    } else if (style === 'azhar') {
       body += para('الأزهر الشريف', { size: 30, bold: true, align: 'center', after: 50, line: 280 });
-      body += para(inst, { size: 40, bold: true, align: 'center', after: 50, line: 300 });
+      body += instPara({ size: 40, bold: true, align: 'center', after: 50, line: 300 });
       body += para('', { rule: true, after: 300 });
       body += namesBlock(110);
       if (rank.degree) body += para(rank.degree, { size: 24, align: 'center', after: 340, color: '6B6459', line: 280 });
       else body += para('', { after: 300 });
       body += para('بحث بعنوان', { size: 22, align: 'center', after: 120, color: '6B6459', line: 280 });
-      body += para(plan.title, { size: 50, bold: true, align: 'center', after: 360, line: 340 });
+      body += para(plan.title, { size: 50, bold: true, align: 'center', after: 200, line: 340 });
+      body += coverStudy();
       body += para('المادة: ' + subjLabel, { size: 27, align: 'center', after: 90, line: 300 });
       body += para('تحت إشراف: ' + cover.supervisor, { size: 27, align: 'center', after: 90, line: 300 });
       body += para('العام الدراسي: ' + cover.year, { size: 27, align: 'center', after: 90, line: 300 });
+      body += coverDue();
     } else {
       if (inst) body += para(inst, { size: 36, bold: true, align: 'center', after: 560, line: 300 });
-      body += para(plan.title, { size: 48, bold: true, align: 'center', after: 420, line: 340 });
+      body += para(plan.title, { size: 48, bold: true, align: 'center', after: 220, line: 340 });
+      body += coverStudy();
       body += namesBlock(110);
       if (rank.degree) body += para(rank.degree, { size: 24, align: 'center', after: 110, color: '6B6459', line: 280 });
       body += para('المادة: ' + subjLabel, { size: 27, align: 'center', after: 90, line: 300 });
@@ -1181,93 +1734,250 @@
       body += para('العام الدراسي: ' + cover.year, { size: 27, align: 'center', after: 90, line: 300 });
     }
 
-    /* ---- الفهرس ---- */
-    body += para('الفهرس', { size: 36, bold: true, align: 'center', after: 300, pageBreakBefore: true });
-    var idx = ['المقدمة'];
-    plan.researches.forEach(function (r, i) { idx.push('البحث ' + (ORDINALS[i] || i + 1) + ': ' + r.title); });
-    idx.push('الخاتمة');
-    idx.push('المراجع');
-    idx.forEach(function (t, i) {
-      body += para('\u200F' + arNum(i + 1) + '.  ' + t + '\u200F', { size: 28, align: 'both', after: 100, line: 320 });
+    function hSection(n, title) {
+      return para(arNum(n) + '.  ' + title, { size: 34, bold: true, after: 200, pageBreakBefore: true, keepNext: true });
+    }
+    function hSub(t) {
+      return para(t, { size: 26, bold: true, after: 90, keepNext: true, color: '7A2E22' });
+    }
+    function pBody(t) { return para(t, { size: 28, after: 140 }); }
+    function pList(arr, size) {
+      var out = '';
+      (arr || []).forEach(function (x, i) {
+        out += para(arNum(i + 1) + '.  ' + x, { size: size || 27, after: 90, line: 320 });
+      });
+      return out;
+    }
+    function tCaption(num, title) {
+      return para('جدول (' + num + '): ' + title, { size: 24, bold: true, after: 100, keepNext: true, color: '555555' });
+    }
+
+    /* ============ ملف الخطة ============ */
+    if (docKind === 'plan') {
+    body += para('خطة البحث', { size: 40, bold: true, align: 'center', after: 80, pageBreakBefore: true, keepNext: true });
+    body += para('توزيع الشغل على الفريق قبل الكتابة', { size: 24, align: 'center', after: 280, color: '6B6459' });
+
+    body += hSub('السؤال الرئيسي');
+    body += pBody(plan.mainQuestion || '—');
+    if (plan.scopeNote) body += para('حدود البحث: ' + plan.scopeNote, { size: 24, after: 140, color: '555555' });
+
+    body += hSub('فهرس الخطة');
+    var planIdx = ['المقدمة'];
+    plan.researches.forEach(function (r, i) { planIdx.push('البحث ' + (ORDINALS[i] || arNum(i + 1)) + ': ' + r.title); });
+    planIdx.push('الخاتمة');
+    planIdx.push('المصادر');
+    planIdx.push('الخريطة الزمنية');
+    planIdx.forEach(function (t, i) {
+      body += para(arNum(i + 1) + '.  ' + t, { size: 26, after: 80, line: 320 });
     });
 
-    /* ---- المقدمة ---- */
-    body += para('المقدمة', { size: 34, bold: true, align: 'both', after: 220, pageBreakBefore: true, keepNext: true });
-    plan.introduction.forEach(function (t) { body += para(t, { size: 28, after: 140 }); });
-
-    /* ---- الأبحاث الخمسة ---- */
+    body += hSub('الأبحاث الخمسة');
     plan.researches.forEach(function (r, i) {
-      body += para('البحث ' + (ORDINALS[i] || i + 1) + ': ' + r.title,
-        { size: 34, bold: true, align: 'both', after: 160, pageBreakBefore: true, keepNext: true });
-      if (r.question) body += para('سؤال البحث: ' + r.question, { size: 28, bold: true, color: '7A2E22', after: 120 });
-      body += para('المطلوب: صفحتين — حوّل كل نقطة تحت لفقرة كاملة بأمثلة.', { size: 22, color: '777777', after: 200 });
-      r.points.forEach(function (t) { body += para(t, { size: 28, after: 140 }); });
+      body += para('البحث ' + (ORDINALS[i] || arNum(i + 1)) + ': ' + r.title,
+        { size: 28, bold: true, after: 100, keepNext: true, color: '7A2E22' });
+      if (r.question) body += para('سؤال البحث: ' + r.question, { size: 26, bold: true, after: 90 });
+      body += para('المطلوب: صفحتين — حوّل كل نقطة تحت لفقرة كاملة بأمثلة.', { size: 22, color: '777777', after: 140 });
+      body += pList(r.points);
+      body += para('', { after: 60 });
     });
 
-    /* ---- الخاتمة ---- */
-    body += para('الخاتمة', { size: 34, bold: true, align: 'both', after: 220, pageBreakBefore: true, keepNext: true });
-    plan.conclusion.forEach(function (t) { body += para(t, { size: 28, after: 140 }); });
+    body += hSub('المقدمة والخاتمة');
+    body += para('المقدمة', { size: 24, bold: true, after: 60, keepNext: true });
+    body += pList(plan.introduction, 26);
+    body += para('الخاتمة', { size: 24, bold: true, after: 60, keepNext: true });
+    body += pList(plan.conclusion, 26);
 
-    /* ---- المراجع ---- */
-    body += para('المراجع', { size: 34, bold: true, align: 'both', after: 220, pageBreakBefore: true, keepNext: true });
-    var sources = (model.sources && model.sources.items) || [];
-    if (!sources.length) {
+    body += hSub('المصادر');
+    var planSources = (model.sources && model.sources.items) || [];
+    if (!planSources.length) {
       body += para('لسه مفيش مصادر محفوظة مع الخطة دي. ارجع لمِحبرة وجرّب «خطة تانية» عشان تتجمع المصادر.', { size: 26, color: '777777' });
     } else {
-      sources.forEach(function (s, i) {
-        var title = s.title || s.url;
-        var isLatin = !/[\u0600-\u06FF]/.test(title);
-        var line = isLatin ? (arNum(i + 1) + '. ' + title) : ('\u200F' + arNum(i + 1) + '. ' + title + '\u200F');
-        body += para(line, { size: 26, after: 20, line: 300, ltr: isLatin });
-        var sub = [s.site || s.domain || '', s.year || ''].filter(Boolean).join(' · ');
-        if (sub) body += para(sub, { size: 22, align: 'both', after: 20, line: 280, color: '555555' });
-        var shown = s.url.length > 95 ? s.url.slice(0, 92) + '…' : s.url;
-        body += linkPara(shown, s.url, { size: 20, after: 140 });
+      planSources.forEach(function (r, i) {
+        body += para(arNum(i + 1) + '.  ' + (r.title || r.url), { size: 26, after: 20, line: 320 });
+        var sub = [r.site || r.domain || '', r.year || ''].filter(Boolean).join(' · ');
+        if (sub) body += para(sub, { size: 22, after: 20, line: 280, color: '555555' });
+        body += linkPara(r.url, r.url, { size: 20, after: 120 });
       });
+    }
+
+    body += hSub('الخريطة الزمنية');
+    body += table([[
+      { text: 'المرحلة', bold: true, shade: true, align: 'center' },
+      { text: 'المهام', bold: true, shade: true, align: 'center' }
+    ]].concat(plan.timeline.map(function (t) {
+      return [{ text: t.period, bold: true }, { text: t.tasks.join(' · ') }];
+    })), [24, 76]);
+
+    }
+
+    /* ============ ملف البحث ============ */
+    if (docKind === 'research') {
+    /* ---- فهرس المحتويات وفهرس الجداول ---- */
+    body += para('فهرس المحتويات', { size: 36, bold: true, align: 'center', after: 240, pageBreakBefore: true, keepNext: true });
+    PAPER_TOC.forEach(function (t, i) {
+      body += para(arNum(i + 1) + '.  ' + t, { size: 26, after: 90, line: 320 });
+    });
+    body += para('فهرس الجداول', { size: 30, bold: true, align: 'center', before: 320, after: 180, keepNext: true });
+    TABLES_TOC.forEach(function (t) {
+      body += para('جدول (' + t.n + '): ' + t.t + ' — ' + t.where, { size: 24, after: 90, line: 300 });
+    });
+
+    /* ---- ١. الملخص ---- */
+    body += hSection(1, PAPER_TOC[0]);
+    body += pBody(plan.abstract || '—');
+    if (plan.keywords.length) {
+      body += para('الكلمات المفتاحية: ' + plan.keywords.join('، '), { size: 24, after: 120, color: '555555' });
+    }
+
+    /* ---- ٢. المقدمة ومشكلة البحث وأهميته ---- */
+    body += hSection(2, PAPER_TOC[1]);
+    plan.introduction.forEach(function (t) { body += pBody(t); });
+    if (plan.problem) { body += hSub('مشكلة البحث'); body += pBody(plan.problem); }
+    if (plan.importance.length) { body += hSub('أهمية البحث'); body += pList(plan.importance); }
+
+    /* ---- ٣. الأسئلة البحثية والأهداف والفرضيات ---- */
+    body += hSection(3, PAPER_TOC[2]);
+    if (plan.questions.length) { body += hSub('الأسئلة البحثية الفرعية'); body += pList(plan.questions); }
+    if (plan.objectives.length) { body += hSub('أهداف البحث'); body += pList(plan.objectives); }
+    if (plan.hypotheses.length) { body += hSub('فرضيات البحث'); body += pList(plan.hypotheses); }
+
+    var teamW = [];
+    (fmv.students || []).forEach(function (st, i) {
+      if (!st || (!st.name && !st.subQ)) return;
+      var rr = plan.researches[i] || {};
+      teamW.push([
+        { text: arNum(teamW.length + 1), align: 'center' },
+        { text: st.name || ('الطالب ' + arNum(i + 1)), bold: true },
+        { text: st.role || (teamW.length === 0 ? 'قائد الفريق' : 'عضو فريق') },
+        { text: st.subQ || rr.question || '—' },
+        { text: 'المرحلة ' + (ORDINALS_F[i] || arNum(i + 1)), align: 'center' }
+      ]);
+    });
+    if (!teamW.length) {
+      plan.researches.forEach(function (r, i) {
+        teamW.push([
+          { text: arNum(i + 1), align: 'center' },
+          { text: 'الطالب ' + arNum(i + 1), bold: true },
+          { text: i === 0 ? 'قائد الفريق' : 'عضو فريق' },
+          { text: r.question || '—' },
+          { text: 'المرحلة ' + (ORDINALS_F[i] || arNum(i + 1)), align: 'center' }
+        ]);
+      });
+    }
+    if (teamW.length) {
+      body += tCaption('١', TABLES_TOC[0].t);
+      body += table([[
+        { text: 'م', bold: true, shade: true, align: 'center' },
+        { text: 'اسم الطالب', bold: true, shade: true, align: 'center' },
+        { text: 'الدور', bold: true, shade: true, align: 'center' },
+        { text: 'السؤال الفرعي المسؤول عنه', bold: true, shade: true, align: 'center' },
+        { text: 'المحور', bold: true, shade: true, align: 'center' }
+      ]].concat(teamW), [10, 26, 16, 30, 18]);
+    }
+
+    /* ---- ٤. الإطار النظري والمادة العلمية ---- */
+    body += hSection(4, PAPER_TOC[3]);
+    plan.researches.forEach(function (r, i) {
+      body += para('المرحلة ' + (ORDINALS_F[i] || arNum(i + 1)) + ': ' + r.title + (r.years ? ' (' + r.years + ')' : ''),
+        { size: 28, bold: true, after: 100, keepNext: true, color: '7A2E22' });
+      if (r.question) body += para('السؤال الفرعي: ' + r.question, { size: 26, bold: true, after: 90 });
+      body += pList(r.points);
+      body += para('', { after: 60 });
+    });
+
+    /* ---- ٥. المنهجية وإجراءات الدراسة ---- */
+    body += hSection(5, PAPER_TOC[4]);
+    var meth = plan.methodology || {};
+    if (meth.approach) body += para('المنهج: ' + meth.approach, { size: 28, bold: true, after: 120 });
+    if (meth.tools.length) body += para('أدوات جمع البيانات: ' + meth.tools.join(' · '), { size: 27, after: 120 });
+    if (meth.sample) { body += hSub('العينة أو مجتمع الدراسة'); body += pBody(meth.sample); }
+    if (meth.ethics.length) { body += hSub('الضوابط الأخلاقية'); body += pList(meth.ethics); }
+
+    /* ---- ٦. عرض النتائج ---- */
+    body += hSection(6, PAPER_TOC[5]);
+    if (plan.results.length) { body += hSub('النتائج'); body += pList(plan.results); }
+    if (plan.resultsMatrix.length) {
+      body += tCaption('٢', TABLES_TOC[1].t);
+      body += table([[
+        { text: 'المحور', bold: true, shade: true, align: 'center' },
+        { text: 'النتيجة الأساسية', bold: true, shade: true, align: 'center' },
+        { text: 'الدليل', bold: true, shade: true, align: 'center' }
+      ]].concat(plan.resultsMatrix.map(function (r) {
+        return [{ text: r.axis }, { text: r.finding }, { text: r.evidence }];
+      })), [26, 46, 28]);
+    }
+
+    /* ---- ٧. التحليل والمناقشة ---- */
+    body += hSection(7, PAPER_TOC[6]);
+    body += pList(plan.discussion);
+
+    /* ---- ٨. الاستنتاج والتوصيات والتأمل الذاتي ---- */
+    body += hSection(8, PAPER_TOC[7]);
+    if (plan.conclusion.length) { body += hSub('الاستنتاج'); body += pList(plan.conclusion); }
+    if (plan.recommendations.length) { body += hSub('التوصيات'); body += pList(plan.recommendations); }
+    var refl = plan.reflection || {};
+    var reflGroups = [
+      { t: 'الدروس المستفادة', v: refl.lessons },
+      { t: 'جوانب القوة', v: refl.strengths },
+      { t: 'جوانب التحسين المستقبلية', v: refl.improvements }
+    ].filter(function (g) { return g.v && g.v.length; });
+    if (reflGroups.length) {
+      body += hSub('التأمل الذاتي');
+      reflGroups.forEach(function (g) {
+        body += para(g.t, { size: 24, bold: true, after: 60, keepNext: true });
+        body += pList(g.v, 26);
+      });
+    }
+
+    /* ---- ٩. قائمة المراجع (APA 7) ---- */
+    body += hSection(9, PAPER_TOC[8]);
+    var refs = ((model.sources && model.sources.items) || []).slice().sort(function (a, b) {
+      return apaSortKey(a).localeCompare(apaSortKey(b), 'ar');
+    });
+    if (!refs.length) {
+      body += para('لسه مفيش مصادر محفوظة مع الخطة دي. ارجع لمِحبرة وجرّب «خطة تانية» عشان تتجمع المصادر.', { size: 26, color: '777777' });
+    } else {
+      refs.forEach(function (r, i) {
+        var ent = apaEntry(r);
+        if (isLatinText(ent)) {
+          body += para(arNum(i + 1) + '.  ' + '\u202A' + ent + '\u202C',
+            { size: 26, after: 30, line: 320, raw: true });
+        } else {
+          body += para(arNum(i + 1) + '.  ' + ent, { size: 26, after: 30, line: 320 });
+        }
+        body += linkPara(r.url, r.url, { size: 20, after: 130 });
+      });
+      body += para('المراجع بأسلوب APA 7 ومرتّبة أبجديًا. اللي من غير سنة مكتوب (n.d.)، واللي من غير مؤلف مكتوب باسم الموقع.', { size: 22, color: '777777', after: 120 });
+    }
+
+    /* ---- ١٠. استمارة الإفصاح ---- */
+    body += hSection(10, PAPER_TOC[9]);
+    var aiRows = (fmv.aiRows && fmv.aiRows.length) ? fmv.aiRows : defaultAiRows();
+    body += tCaption('٣', TABLES_TOC[2].t);
+    body += table([[
+      { text: 'الأداة / الخدمة', bold: true, shade: true, align: 'center' },
+      { text: 'الغرض من الاستخدام', bold: true, shade: true, align: 'center' },
+      { text: 'المرحلة', bold: true, shade: true, align: 'center' },
+      { text: 'كيف تحقّق الفريق من المحتوى', bold: true, shade: true, align: 'center' }
+    ]].concat(aiRows.map(function (r) {
+      return [{ text: r.tool }, { text: r.purpose }, { text: r.stage }, { text: r.check }];
+    })), [24, 28, 16, 32]);
+    body += para('الصف الأول بيتولّد تلقائيًا لأن مِحبرة اتستخدمت في التخطيط والصياغة. عدّل الصفوف أو ضيف الأدوات اللي فريقك استخدمها فعلاً قبل التسليم.',
+      { size: 22, color: '777777', after: 140 });
+
     }
 
     /* ---- استمارة المتابعة ---- */
     var form = model.form;
-    if (form) {
-      var PAGE_W = 9070;
-      function cellXml(text, pct, o) {
-        o = o || {};
-        var tcPr = '<w:tcPr><w:tcW w:w="' + Math.round(pct * 50) + '" w:type="pct"/>' +
-          (o.shade ? '<w:shd w:val="clear" w:color="auto" w:fill="F2ECDE"/>' : '') +
-          '<w:vAlign w:val="center"/></w:tcPr>';
-        return '<w:tc>' + tcPr + para(text, {
-          size: o.size || 22, bold: o.bold, align: o.align || 'both',
-          after: 0, line: 280, color: o.color
-        }) + '</w:tc>';
-      }
-      function table(rows, widths) {
-        var out = '<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="5000" w:type="pct"/>' +
-          '<w:tblBorders>' +
-          '<w:top w:val="single" w:sz="4" w:space="0" w:color="9A9287"/>' +
-          '<w:left w:val="single" w:sz="4" w:space="0" w:color="9A9287"/>' +
-          '<w:bottom w:val="single" w:sz="4" w:space="0" w:color="9A9287"/>' +
-          '<w:right w:val="single" w:sz="4" w:space="0" w:color="9A9287"/>' +
-          '<w:insideH w:val="single" w:sz="4" w:space="0" w:color="9A9287"/>' +
-          '<w:insideV w:val="single" w:sz="4" w:space="0" w:color="9A9287"/>' +
-          '</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>';
-        widths.forEach(function (w) { out += '<w:gridCol w:w="' + Math.round(PAGE_W * w / 100) + '"/>'; });
-        out += '</w:tblGrid>';
-        rows.forEach(function (r) {
-          out += '<w:tr>';
-          r.forEach(function (c, ci) {
-            out += cellXml(c.text, widths[ci], { bold: c.bold, shade: c.shade, align: c.align, size: c.size, color: c.color });
-          });
-          out += '</w:tr>';
-        });
-        out += '</w:tbl>';
-        return out + para('', { after: 100 });
-      }
-      function secTitle(t) {
-        return para(t, { size: 28, bold: true, align: 'both', after: 120, keepNext: true, color: '7A2E22' });
-      }
+    if (form && docKind === 'research') {
+      var SKIP_WHEN_EMPTY = ['المدرسة', 'الإدارة التعليمية'];
       function kv(rows) {
-        return table(rows.map(function (r) {
-          return [{ text: r[0], bold: true, shade: true, align: 'both' }, { text: r[1] || '—' }];
+        var use = rows.filter(function (r) {
+          var empty = !String(r[1] || '').trim();
+          return !(empty && SKIP_WHEN_EMPTY.indexOf(r[0]) >= 0);
+        });
+        return table(use.map(function (r) {
+          return [{ text: r[0], bold: true, shade: true, align: 'both' }, { text: r[1] || '' }];
         }), [30, 70]);
       }
 
@@ -1455,15 +2165,23 @@
     setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 2000);
   }
 
-  function exportWord() {
+  function exportWord(kind) {
+    kind = kind === 'research' ? 'research' : 'plan';
     if (!state.plan) { toast('ابني خطة الأول.', true); return; }
+    if (kind === 'research' && (!state.sources || !(state.sources.items || []).length)) {
+      toast('المراجع لسه بتتجمع. استنى ثانية وجرّب تاني لو عايزها في ملف البحث.');
+    }
     try {
-      var model = { plan: state.plan, cover: coverData(), sources: state.sources, form: null };
+      var model = { plan: ensurePlanShape(state.plan), cover: coverData(), sources: state.sources, form: null, docKind: kind };
       try { model.form = readFollow(); } catch (e) { model.form = state.follow || null; }
       var blob = buildDocxBlob(model);
-      downloadBlob(blob, 'مِحبرة - ' + safeFileName(state.plan.title) + '.docx');
-      toast('الملف بينزل — افتحه في Word أو Google Docs.');
+      var label = kind === 'research' ? 'بحث' : 'خطة';
+      downloadBlob(blob, 'مِحبرة - ' + label + ' - ' + safeFileName(state.plan.title) + '.docx');
+      toast(kind === 'research'
+        ? 'ملف البحث بينزل — فيه الهيكل الكامل والجداول والاستمارة في الآخر.'
+        : 'ملف الخطة بينزل — السؤال والأبحاث الخمسة والمصادر والخريطة الزمنية.');
     } catch (e) {
+      if (window.console) console.error('mihbara docx', e);
       toast('مقدرتش أعمل ملف الـWord. جرّب تاني.', true);
     }
   }
@@ -1567,13 +2285,13 @@
     return keys.indexOf(current) >= 0 ? current : el.subject.value;
   }
 
-  function syncTrackField() {
+  function syncTrackField(quiet) {
     var sys = systemInfo();
     var isBac = sys.id === 'bac';
     if (el.trackWrap) el.trackWrap.hidden = !isBac;
     var before = el.subject.value;
     renderSubjectOptions();
-    if (isBac && before && el.subject.value !== before) {
+    if (!quiet && isBac && before && el.subject.value !== before) {
       toast('المادة اتغيرت عشان تبقى من المسار الجديد — اختار مادتك من جديد.');
     }
   }
@@ -1673,11 +2391,11 @@
   }
   el.system.addEventListener('change', function () {
     syncSystemFields();
-    syncTrackField();
+    syncTrackField(false);
     persistForm();
   });
   if (el.track) el.track.addEventListener('change', function () {
-    syncTrackField();
+    syncTrackField(false);
     persistForm();
   });
   if (el.sysOther) el.sysOther.addEventListener('input', persistForm);
@@ -1731,7 +2449,6 @@
   });
 
   el.btnPrint.addEventListener('click', function () { window.print(); });
-  el.btnWord.addEventListener('click', exportWord);
 
   el.btnPlans.addEventListener('click', openPlans);
   el.btnClosePlans.addEventListener('click', closePlans);
@@ -1776,27 +2493,15 @@
     el.topic.value = DEMO.topic;
     el.charCount.textContent = el.topic.value.length + ' / 300';
     el.system.value = DEMO.meta.system || 'bac';
+    if (DEMO.meta.track && el.track) el.track.value = DEMO.meta.track;
     syncSystemFields();
-    syncTrackField();
+    syncTrackField(true);
     el.subject.value = DEMO.meta.subject;
     el.grade.value = DEMO.meta.grade;
     el.pages.value = DEMO.meta.pages;
     el.lang.value = 'ar';
     runPlan(DEMO.topic, DEMO.meta, JSON.parse(JSON.stringify(DEMO.plan)));
   }
-
-  function syncOrgField() {
-    var id = el.coverOrg.value, org = orgById(id);
-    if (id === 'custom') {
-      el.coverSchool.readOnly = false;
-      el.coverSchool.classList.remove('is-locked');
-    } else {
-      el.coverSchool.value = org.name;
-      el.coverSchool.readOnly = true;
-      el.coverSchool.classList.add('is-locked');
-    }
-  }
-  el.coverOrg.addEventListener('change', syncOrgField);
 
   function openSettings() {
     el.geminiKey.value = geminiKey();
@@ -1812,11 +2517,8 @@
     el.coverSchool.value = c.school;
     el.coverSupervisor.value = c.supervisor;
     el.coverYear.value = c.year;
-    el.coverOrg.value = c.org;
     el.coverRank.value = c.rank;
     el.coverEdu.value = c.edu || '';
-    if (el.coverOrg.value !== 'custom' && c.school !== orgById(el.coverOrg.value).name) el.coverOrg.value = 'custom';
-    syncOrgField();
     el.saveState.textContent = '';
     el.modal.hidden = false;
     setTimeout(function () { el.geminiKey.focus(); }, 60);
@@ -1839,10 +2541,9 @@
       student3: el.coverStudent3.value.trim(),
       student4: el.coverStudent4.value.trim(),
       student5: el.coverStudent5.value.trim(),
-      school: el.coverSchool.value.trim() || orgById(el.coverOrg.value).name || COVER_DEFAULTS.school,
+      school: el.coverSchool.value.trim() || COVER_DEFAULTS.school,
       supervisor: el.coverSupervisor.value.trim() || COVER_DEFAULTS.supervisor,
       year: el.coverYear.value.trim() || COVER_DEFAULTS.year,
-      org: el.coverOrg.value,
       rank: el.coverRank.value,
       edu: el.coverEdu.value.trim()
     }));
@@ -1865,7 +2566,9 @@
 
   /* ------------------------------------ 8. المدقّق وأسئلة المناقشة */
   el.tabPlan = $('tabPlan');
+  el.tabResearch = $('tabResearch');
   el.tabCheck = $('tabCheck');
+  el.researchBody = $('researchBody');
   el.checkerPanel = $('checkerPanel');
   el.checkText = $('checkText');
   el.btnCheck = $('btnCheck');
@@ -1875,24 +2578,31 @@
   el.btnQA = $('btnQA');
 
   function showTab(which) {
-    var isPlan = which === 'plan', isCheck = which === 'check', isForm = which === 'form';
+    var isPlan = which === 'plan', isResearch = which === 'research';
+    var isCheck = which === 'check', isForm = which === 'form';
+    var isSheet = isPlan || isResearch;
     el.tabPlan.classList.toggle('is-active', isPlan);
     el.tabCheck.classList.toggle('is-active', isCheck);
+    if (el.tabResearch) el.tabResearch.classList.toggle('is-active', isResearch);
     if (el.tabForm) el.tabForm.classList.toggle('is-active', isForm);
     el.tabPlan.setAttribute('aria-selected', isPlan ? 'true' : 'false');
     el.tabCheck.setAttribute('aria-selected', isCheck ? 'true' : 'false');
+    if (el.tabResearch) el.tabResearch.setAttribute('aria-selected', isResearch ? 'true' : 'false');
     if (el.tabForm) el.tabForm.setAttribute('aria-selected', isForm ? 'true' : 'false');
-    el.sheet.hidden = !isPlan;
+    el.sheet.hidden = !isSheet;
+    el.sheetBody.hidden = !isPlan;
+    if (el.researchBody) el.researchBody.hidden = !isResearch;
     el.sheetTools.hidden = isCheck ? true : !state.plan;
     el.checkerPanel.hidden = !isCheck;
     if (el.formPanel) el.formPanel.hidden = !isForm;
-    if (!isPlan && window.matchMedia('(max-width: 1000px)').matches) {
+    if (!isSheet && window.matchMedia('(max-width: 1000px)').matches) {
       var target = isForm ? el.formPanel : el.checkerPanel;
       if (target) target.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' });
     }
   }
 
   el.tabPlan.addEventListener('click', function () { showTab('plan'); });
+  if (el.tabResearch) el.tabResearch.addEventListener('click', function () { showTab('research'); });
   el.tabCheck.addEventListener('click', function () { showTab('check'); });
 
   /* ---------- المدقّق: كل الحساب في المتصفح ---------- */
@@ -2154,11 +2864,12 @@
   /* --------------------------------------------------------- المثال */
   var DEMO = {
     topic: 'أثر الذكاء الاصطناعي على سوق العمل في مصر',
-    meta: { system: 'bac', subject: 'programming', grade: 'الثاني الثانوي', pages: '16', lang: 'ar' },
+    meta: { system: 'bac', track: 'eng', subject: 'programming', grade: 'الثاني الثانوي', pages: '16', lang: 'ar' },
     plan: {
       title: 'أثر الذكاء الاصطناعي على سوق العمل في مصر',
       mainQuestion: 'إزاي بيغيّر الذكاء الاصطناعي شكل الوظائف المطلوبة في السوق المصري، وإيه اللي الطالب يقدر يعمله عشان يلحق التغيير ده؟',
       scopeNote: 'البحث بيركّز على الوظائف المكتبية والخدمية في مصر خلال آخر خمس سنين، ومش بيتناول الجانب التشريعي ولا العسكري.',
+      abstract: 'البحث بيتناول التغيير اللي بيدخله الذكاء الاصطناعي على شكل الوظائف في السوق المصري، وبيسأل عن المهارات الجديدة اللي بقت مطلوبة. اتبعنا المنهج الوصفي التحليلي الوثائقي على تقارير ومقالات منشورة، وقسّمنا الموضوع على خمسة محاور. أهم نتيجة إن الأدوات بتشيل المهام المتكررة أكتر من إنها بتشيل الوظيفة نفسها، وإن الفرق الحقيقي بقى في مهارة استخدام الأداة وقراءة نتيجتها. وبيوصي البحث بتدريب عملي ومشروع حقيقي قبل التخرج.',
       introduction: [
         'الذكاء الاصطناعي بقى جزء من شغل الشركات والمكاتب في مصر، مش حاجة في الأفلام.',
         'البحث بيسأل: إيه الوظائف اللي بتتغير فعلاً، وإيه المهارات الجديدة اللي السوق بيطلبها.',
@@ -2166,10 +2877,35 @@
         'منهج البحث: قراءة مصادر منشورة ومقارنة تقارير، من غير استبيان ميداني.',
         'الهدف: خطة عملية للطالب يعرف يذاكر إيه في السنتين الجايين.'
       ],
+      problem: 'الطالب بيدخل سوق العمل وهو مش عارف إيه المهارات اللي السوق بقى بيطلبها بعد دخول أدوات الذكاء الاصطناعي، والمناهج بتتحرك أبطأ من السوق.',
+      importance: [
+        'بيساعد الطالب يختار مهارة يبني عليها بدل ما يجمع كورسات.',
+        'بيوضّح للمعلم إيه اللي المفروض يتغيّر في المشروعات العملية.',
+        'بيربط بين كلام التقارير الرسمية واللي بيحصل في الوظائف اليومية.'
+      ],
+      questions: [
+        'إيه أكتر الوظائف اللي اتأثرت بالذكاء الاصطناعي في السوق المصري؟',
+        'إيه المهارات الجديدة اللي بقت مطلوبة في نفس الوظائف؟',
+        'مين أكتر اللي بيتأثر: الخريج الجديد ولا الموظف صاحب الخبرة؟',
+        'إيه الفرق بين القطاع الخاص والحكومي في سرعة التبني؟',
+        'إيه اللي الطالب يقدر يعمله من دلوقتي عشان يلحق التغيير؟'
+      ],
+      objectives: [
+        'رصد الوظائف اللي اتغيّر شكلها في مصر بعد دخول أدوات الذكاء الاصطناعي.',
+        'تحديد المهارات الجديدة المطلوبة في الإعلانات والتقارير المنشورة.',
+        'مقارنة أثر التغيير على الخريج الجديد والموظف صاحب الخبرة.',
+        'اقتراح خطة تدريب عملية للطالب قبل التخرج.'
+      ],
+      hypotheses: [
+        'الوظائف اللي بتعتمد على مهام متكررة هي الأكتر عرضة للتغيير.',
+        'المهارات الإنسانية والتحليلية بتفرق أكتر من سرعة الكتابة أو الحفظ.',
+        'القطاع الخاص بيتبنى الأدوات أسرع من القطاع الحكومي.'
+      ],
       researches: [
         {
           title: 'الوظائف اللي الذكاء الاصطناعي بيغيّرها فعلاً في مصر',
           question: 'إيه أكتر الوظائف اللي اتأثرت في السوق المصري، وإزاي اتغير شكلها؟',
+          years: '2020-2025',
           points: [
             'خدمة العملاء والدعم الفني: الشات بوت بدأ ياخد الاستفسارات المتكررة.',
             'الترجمة والتحرير: الأدوات بقت بتعمل مسودة، والمراجع البشري بقى هو المطلوب.',
@@ -2181,6 +2917,7 @@
         {
           title: 'المهارات الجديدة اللي السوق بقى بيطلبها',
           question: 'إيه المهارات اللي بقت مطلوبة في نفس الوظائف بعد دخول الذكاء الاصطناعي؟',
+          years: '2021-2025',
           points: [
             'استخدام أدوات الذكاء الاصطناعي نفسها في الشغل اليومي (كتابة، تحليل، تلخيص).',
             'التحليل واتخاذ القرار: فهم الأرقام وقراءة النتائج بدل تنفيذ خطوات.',
@@ -2192,6 +2929,7 @@
         {
           title: 'الخريج الجديد مقابل الموظف اللي عنده خبرة',
           question: 'مين أكتر اللي بيتأثر: اللي لسه متخرج ولا اللي عنده سنين خبرة؟',
+          years: '2019-2025',
           points: [
             'الخريج الجديد بيتأثر في المهام المكتبية البسيطة اللي كان بيدخل بيها السوق.',
             'الموظف صاحب الخبرة بيتأثر في الجزء التنفيذي، لكن خبرته في القرار بتحميه.',
@@ -2203,6 +2941,7 @@
         {
           title: 'القطاع الخاص والحكومي: مين أسرع في التبني؟',
           question: 'إيه الفرق بين القطاع الخاص والقطاع الحكومي في استخدام الذكاء الاصطناعي؟',
+          years: '2020-2025',
           points: [
             'الشركات الناشئة والخاصة بتجرب أدوات جديدة بسرعة لأن القرار مركزي.',
             'القطاع الحكومي بيتحرك أبطأ بسبب الإجراءات وحجم البيانات الحساسة.',
@@ -2214,6 +2953,7 @@
         {
           title: 'المبادرات الرسمية وخطة الطالب',
           question: 'إيه اللي بتعمله الجهات الرسمية والجامعات، وإيه اللي الطالب يعمله من دلوقتي؟',
+          years: '2021-2026',
           points: [
             'برامج تدريب مجانية في وزارة الاتصالات ومراكز الإبداع.',
             'تحديث مناهج بعض الكليات لإدخال أساسيات البيانات والذكاء الاصطناعي.',
@@ -2223,13 +2963,67 @@
           ]
         }
       ],
+      methodology: {
+        approach: 'المنهج الوصفي التحليلي الوثائقي',
+        tools: ['تحليل الوثائق والتقارير المنشورة', 'مقارنة المحتوى بين المصادر', 'بطاقة تفريغ للمحاور الخمسة'],
+        sample: 'عينة مقصودة من التقارير والمقالات المنشورة عن سوق العمل المصري من 2020 لـ 2025، من غير استبيان ميداني.',
+        ethics: [
+          'كل مصدر مكتوب في قائمة المراجع بالرابط اللي اتقرأ منه.',
+          'مفيش نقل حرفي من غير علامات اقتباس وتوثيق.',
+          'أي أداة ذكاء اصطناعي اتستخدمت في التخطيط أو الصياغة مذكورة في استمارة الإفصاح.',
+          'أي رأي شخصي للفريق مكتوب على إنه رأي، مش نتيجة بحث.'
+        ]
+      },
+      results: [
+        'التغيير الأكبر في المهام المتكررة جوه الوظيفة، مش في اختفاء الوظيفة نفسها.',
+        'المهارات اللي بقت مطلوبة أكتر: تحليل النتائج، التعامل مع العميل، واستخدام الأداة بثقة.',
+        'الخريج الجديد أكتر تأثراً في أول سنتين، والموظف صاحب الخبرة أكتر حماية.',
+        'القطاع الخاص أسرع في التبني، والحكومي أبطأ بس أوسع في التدريب المجاني.',
+        'الشركات بتدوّر على ملف أعمال، مش على عدد الكورسات.'
+      ],
+      resultsMatrix: [
+        { axis: 'الوظائف اللي الذكاء الاصطناعي بيغيّرها', finding: 'المهام المتكررة هي اللي بتتأتمت الأول، والوظيفة بتفضل بس بشكل مختلف.', evidence: 'تقارير منشورة ومقالات تحليلية عن سوق العمل' },
+        { axis: 'المهارات الجديدة المطلوبة', finding: 'التحليل واستخدام الأدوات والمهارات الإنسانية بقت شرط في نفس الوظيفة.', evidence: 'إعلانات وظائف وصفية وتقارير تدريب' },
+        { axis: 'الخريج الجديد مقابل صاحب الخبرة', finding: 'الخريج أكتر تأثراً في المهام البسيطة، والخبرة بتحمي صاحبها في القرار.', evidence: 'مقالات ودراسات حالة منشورة' },
+        { axis: 'القطاع الخاص والحكومي', finding: 'الخاص أسرع في التجربة، والحكومي أوسع في التدريب المجاني.', evidence: 'إعلانات مبادرات رسمية وتقارير مؤسسات' },
+        { axis: 'المبادرات الرسمية وخطة الطالب', finding: 'المبادرات موجودة، والمشكلة في وصول الطالب ليها ومعرفته بترتيب أولوياته.', evidence: 'صفحات مبادرات رسمية وتقارير جامعات' }
+      ],
+      discussion: [
+        'النتائج متوافقة مع الفرضية الأولى: التغيير جوه المهمة مش في الوظيفة.',
+        'الفرق بين الخريج والموظف مش في الشهادة، في إن الموظف عنده قرارات جاهزة.',
+        'الشركات الصغيرة مش بتدرّب لأن الوقت هو التكلفة الحقيقية، مش الفلوس.',
+        'المبادرات الرسمية كويسة، بس محتاجة حد يوصّلها للطالب في الوقت الصح.',
+        'التغيير في مصر أهدى من كلام السوشيال ميديا، بس مستمر ومش هيرجع.'
+      ],
       conclusion: [
         'الذكاء الاصطناعي مش بيشيل الوظائف كلها، بيشيل المهام المتكررة جواها.',
         'السوق المصري بيتحرك في الخدمات والمكاتب أسرع من الصناعة والقطاعات الحكومية.',
         'المهارة اللي بتفرق: إنك تستخدم الأداة وتفهم نتيجتها، مش إنك تحفظ خطواتها.',
-        'التوصية الأساسية: تدريب عملي ومشروع حقيقي قبل التخرج.',
-        'البحث القادم يقدر يكمل باستبيان ميداني على شركات في محافظة واحدة.'
+        'الشهادة لوحدها بقت أضعف من ملف أعمال حقيقي.'
       ],
+      recommendations: [
+        'تدريب عملي ومشروع حقيقي قبل التخرج، حتى لو صغير.',
+        'مهارة تقنية واحدة + مهارة إنسانية واحدة كل سنة، وقياس التقدم بملف أعمال.',
+        'المدرسة تطلب بيان الإفصاح عن استخدام الأدوات مع كل بحث.',
+        'توصيل المبادرات الرسمية للطلبة عن طريق المدرسة، مش بالبحث في النت.'
+      ],
+      reflection: {
+        lessons: [
+          'تقسيم الموضوع على خمسة محاور خلّى كل واحد يعرف يكتب في وقته.',
+          'المصادر المنشورة أسهل في التوثيق من الكلام الشفهي.',
+          'المراجعة الأسبوعية وفّرت وقت كبير في الآخر.'
+        ],
+        strengths: [
+          'كل محور كان مرتبط بسؤال فرعي واضح.',
+          'الفريق استخدم أدوات الذكاء الاصطناعي في التخطيط وذكرها في الإفصاح.',
+          'المراجع مكتوبة بروابط تقدر ترجع لها.'
+        ],
+        improvements: [
+          'نضيف استبيان صغير على شركات في محافظة واحدة في بحث قادم.',
+          'نبدأ تجميع المصادر من الأسبوع الأول بدل التالت.',
+          'نعمل جدول مقارنة أوسع بين القطاعين.'
+        ]
+      },
       keywords: ['الذكاء الاصطناعي', 'سوق العمل'],
       searchQueries: [
         'أثر الذكاء الاصطناعي على الوظائف في مصر',
@@ -2239,9 +3033,9 @@
       ],
       timeline: [
         { period: 'اليوم 1-2', tasks: ['تثبيت السؤال الرئيسي وحدود البحث', 'تجميع 8 مصادر أولية'] },
-        { period: 'الأسبوع الأول', tasks: ['كتابة المقدمة', 'البحث الأول والثاني'] },
-        { period: 'الأسبوع التاني', tasks: ['البحث الثالث والرابع', 'مراجعة المصادر وتوثيق اللينكات'] },
-        { period: 'الأسبوع التالت', tasks: ['البحث الخامس والخاتمة', 'تجهيز الفهرس والغلاف'] },
+        { period: 'الأسبوع الأول', tasks: ['كتابة المقدمة', 'المحور الأول والتاني'] },
+        { period: 'الأسبوع التاني', tasks: ['المحور التالت والرابع', 'مراجعة المصادر وتوثيق اللينكات'] },
+        { period: 'الأسبوع التالت', tasks: ['المحور الخامس والاستنتاج', 'تجهيز الفهرس والغلاف'] },
         { period: 'الأسبوع الرابع', tasks: ['مراجعة اللغة والتنسيق', 'تدقيق الضوابط قبل التسليم'] }
       ]
     }
@@ -2249,7 +3043,7 @@
 
   /* ------------------------------------ 8ب. حزمة الفريق (ZIP) */
   function currentModel(extra) {
-    var model = { plan: state.plan, cover: coverData(), sources: state.sources, form: null };
+    var model = { plan: ensurePlanShape(state.plan), cover: coverData(), sources: state.sources, form: null };
     try { model.form = readFollow(); } catch (e) { model.form = state.follow || null; }
     if (extra) Object.keys(extra).forEach(function (k) { model[k] = extra[k]; });
     return model;
@@ -2262,7 +3056,8 @@
       var model = currentModel();
       var form = model.form || {};
       var base = shortTitle(state.plan.title || state.topic);
-      var files = [{ name: 'بحث ' + base + ' - البحث الكامل.docx', blob: buildDocxBlob(model) }];
+      var fullModel = currentModel({ docKind: 'research' });
+      var files = [{ name: 'بحث ' + base + ' - البحث الكامل.docx', blob: buildDocxBlob(fullModel) }];
       (form.students || []).forEach(function (st, i) {
         if (!st || !st.name) return;
         var m2 = currentModel({ solo: { student: st, index: i } });
@@ -2288,6 +3083,433 @@
   }
 
   if (el.btnBundle) el.btnBundle.addEventListener('click', exportBundle);
+
+  /* ------------------------------------ 8ج. العرض التقديمي (PPTX) */
+  function cut(text, max) {
+    var t = bidiText(String(text || '')).replace(/\s+/g, ' ').trim();
+    if (t.length <= max) return t;
+    var slice = t.slice(0, max);
+    var lastSpace = slice.lastIndexOf(' ');
+    if (lastSpace > max * 0.6) slice = slice.slice(0, lastSpace);
+    return slice + '…';
+  }
+
+  function buildDeckData() {
+    var plan = ensurePlanShape(state.plan) || {};
+    var form = {};
+    try { form = readFollow(); } catch (e) { form = state.follow || {}; }
+    var cover = coverData();
+    var names = (form.students || []).map(function (st) { return (st && st.name || '').trim(); }).filter(Boolean);
+    if (!names.length) names = [cover.student, cover.student2, cover.student3, cover.student4, cover.student5]
+      .map(function (n) { return (n || '').trim(); }).filter(Boolean);
+    var tools = [];
+    (form.students || []).forEach(function (st) {
+      (st.tools || []).forEach(function (t) { if (tools.indexOf(t) < 0) tools.push(t); });
+    });
+    return {
+      plan: plan,
+      form: form,
+      names: names,
+      school: form.school || cover.school || '',
+      supervisor: form.supervisor || cover.supervisor || '',
+      subject: form.subject || subjectLabel(plan.subjectKey || el.subject.value),
+      tools: tools,
+      sample: (form.students || []).map(function (st) { return (st.sample || '').trim(); }).filter(Boolean)[0] || '',
+      sources: (state.sources && state.sources.items) || []
+    };
+  }
+
+  async function exportSlides() {
+    if (!state.plan) return;
+    if (el.btnSlides) el.btnSlides.disabled = true;
+    try {
+      await loadScript(CDN.pptx);
+      if (!window.PptxGenJS) throw new Error('pptx');
+      var d = buildDeckData();
+      var plan = d.plan;
+      var INK = '17140F', RED = 'B03A2B', CREAM = 'F6EFE0', MUTED = '6B6459';
+      var FONT = 'Arial';
+
+      var pptx = new window.PptxGenJS();
+      pptx.layout = 'LAYOUT_16x9';
+      try { pptx.rtlMode = true; } catch (e) {}
+      pptx.author = d.names.join('، ') || 'مِحبرة';
+      pptx.title = plan.title || state.topic;
+
+      function baseSlide(bg) {
+        var sl = pptx.addSlide();
+        sl.background = { color: bg || CREAM };
+        return sl;
+      }
+      function head(sl, kicker, title) {
+        if (kicker) {
+          sl.addText(kicker, { x: 0.5, y: 0.32, w: 9, h: 0.32, fontSize: 11, color: RED, bold: true, align: 'right', fontFace: FONT, rtlMode: true, charSpacing: 1 });
+        }
+        sl.addText(cut(title, 90), { x: 0.5, y: 0.62, w: 9, h: 0.8, fontSize: 26, bold: true, color: INK, align: 'right', fontFace: FONT, rtlMode: true });
+        sl.addShape(pptx.ShapeType.rect, { x: 8.3, y: 1.46, w: 1.2, h: 0.05, fill: { color: RED } });
+      }
+      function bullets(sl, items, opts) {
+        opts = opts || {};
+        var list = items.filter(function (t) { return !!t; }).slice(0, opts.max || 5).map(function (t) {
+          return { text: '▪ ' + cut(t, opts.len || 150), options: { breakLine: true } };
+        });
+        if (!list.length) list = [{ text: '—', options: { breakLine: true } }];
+        sl.addText(list, {
+          x: 0.6, y: opts.y || 1.8, w: 8.8, h: opts.h || 3.6,
+          fontSize: opts.size || 15, color: '2A2620', align: 'right', fontFace: FONT,
+          rtlMode: true, lineSpacingMultiple: 1.35, valign: 'top', paraSpaceAfter: 10
+        });
+      }
+
+      /* ١) الغلاف */
+      var s1 = baseSlide(INK);
+      s1.addText(cut(plan.title || state.topic, 110), { x: 0.7, y: 1.5, w: 8.6, h: 1.9, fontSize: 34, bold: true, color: CREAM, align: 'center', fontFace: FONT, rtlMode: true, valign: 'middle' });
+      s1.addShape(pptx.ShapeType.rect, { x: 4.2, y: 3.55, w: 1.6, h: 0.05, fill: { color: RED } });
+      s1.addText(d.names.length ? d.names.join(' · ') : '', { x: 0.7, y: 3.85, w: 8.6, h: 0.5, fontSize: 17, bold: true, color: CREAM, align: 'center', fontFace: FONT, rtlMode: true });
+      s1.addText([d.school, d.subject, d.supervisor ? ('إشراف: ' + d.supervisor) : ''].filter(Boolean).join('  ·  '),
+        { x: 0.7, y: 4.4, w: 8.6, h: 0.6, fontSize: 12, color: 'C9C0AE', align: 'center', fontFace: FONT, rtlMode: true });
+
+      /* ٢) السؤال الرئيسي */
+      var s2 = baseSlide();
+      head(s2, 'السؤال الرئيسي', 'إيه اللي بنجاوب عليه؟');
+      s2.addText(cut(plan.mainQuestion || '', 260), { x: 0.8, y: 1.9, w: 8.4, h: 2.6, fontSize: 24, bold: true, color: INK, align: 'right', fontFace: FONT, rtlMode: true, valign: 'middle', lineSpacingMultiple: 1.4 });
+      if (plan.scopeNote) s2.addText(cut(plan.scopeNote, 200), { x: 0.8, y: 4.6, w: 8.4, h: 0.8, fontSize: 12, color: MUTED, align: 'right', fontFace: FONT, rtlMode: true });
+
+      /* ٣) ليه الموضوع مهم */
+      var s3 = baseSlide();
+      head(s3, 'المشكلة وأهميتها', 'ليه الموضوع ده مهم؟');
+      bullets(s3, plan.introduction || [], { max: 4, len: 140 });
+
+      /* ٤) المنهجية والأدوات */
+      var s4 = baseSlide();
+      head(s4, 'المنهجية', 'إزاي جمعنا المادة؟');
+      var methodItems = [];
+      if (d.tools.length) methodItems.push('أدوات جمع البيانات: ' + d.tools.join(' · '));
+      if (d.sample) methodItems.push('العينة أو الفترة: ' + d.sample);
+      var primary = (d.form.students || []).map(function (st) { return (st.sources || '').trim(); }).filter(Boolean)[0];
+      if (primary) methodItems.push('المصادر الأولية: ' + primary);
+      methodItems.push('المصادر المنشورة: ' + (d.sources.length ? d.sources.length + ' مصدر بينهم ' + (d.sources[0].site || d.sources[0].domain || '') : 'مصادر أكاديمية وموسوعية'));
+      bullets(s4, methodItems, { max: 4, len: 130 });
+
+      /* ٥–٧) أهم النتائج */
+      var resPoints = [];
+      (plan.researches || []).forEach(function (r) {
+        (r.points || []).slice(0, 2).forEach(function (pt) { resPoints.push(pt); });
+      });
+      var chunks = [];
+      for (var i = 0; i < resPoints.length && chunks.length < 3; i += 4) chunks.push(resPoints.slice(i, i + 4));
+      chunks.forEach(function (ch, idx) {
+        var sl = baseSlide();
+        head(sl, 'النتائج', idx === 0 ? 'أهم اللي طلعنا بيه' : 'نتائج (تكملة)');
+        bullets(sl, ch, { max: 4, len: 130 });
+      });
+
+      /* ٨) التوصيات */
+      var s8 = baseSlide(INK);
+      s8.addText('التوصيات', { x: 0.5, y: 0.55, w: 9, h: 0.6, fontSize: 26, bold: true, color: CREAM, align: 'right', fontFace: FONT, rtlMode: true });
+      s8.addShape(pptx.ShapeType.rect, { x: 8.3, y: 1.2, w: 1.2, h: 0.05, fill: { color: RED } });
+      var recs = (plan.conclusion || []).slice(0, 4);
+      if (!recs.length) recs = ['نوصي بمتابعة الموضوع وتوسيع العينة في بحث لاحق.'];
+      s8.addText(recs.map(function (t) { return { text: '▪ ' + cut(t, 140), options: { breakLine: true } }; }),
+        { x: 0.6, y: 1.55, w: 8.8, h: 3.5, fontSize: 15, color: 'EDE7DA', align: 'right', fontFace: FONT, rtlMode: true, lineSpacingMultiple: 1.4, valign: 'top', paraSpaceAfter: 10 });
+
+      /* ٩) الخريطة الزمنية */
+      var stages = (d.form.stages || []).slice(0, 6);
+      if (stages.length) {
+        var s9 = baseSlide();
+        head(s9, 'الخطة الزمنية', 'المراحل الست');
+        var rows = [[{ text: 'المرحلة', options: { bold: true } }, { text: 'من', options: { bold: true } }, { text: 'إلى', options: { bold: true } }, { text: 'الحالة', options: { bold: true } }]];
+        stages.forEach(function (sg, i) {
+          rows.push([{ text: cut(arNum(i + 1) + '. ' + sg.name, 46) }, { text: sg.start || '—' }, { text: sg.due || '—' }, { text: sg.state || '—' }]);
+        });
+        s9.addTable(rows, {
+          x: 0.6, y: 1.8, w: 8.8, colW: [4.4, 1.6, 1.6, 1.2],
+          fontSize: 11, fontFace: FONT, color: '2A2620', align: 'right', valign: 'middle',
+          border: { type: 'solid', color: 'D9D1C0', pt: 1 }, rtlMode: true, autoPage: false
+        });
+      }
+
+      /* ١٠) المصادر */
+      var s10 = baseSlide();
+      head(s10, 'المصادر', 'اللي اعتمدنا عليه');
+      var srcItems = d.sources.slice(0, 5).map(function (s) {
+        var site = s.site || s.domain || '';
+        return cut(s.title, 95) + (site ? ' — ' + site : '');
+      });
+      bullets(s10, srcItems, { max: 5, len: 120, size: 13 });
+      if (d.sources.length > 5) {
+        s10.addText('+ ' + arNum(d.sources.length - 5) + ' مصادر تانية في ملف البحث الكامل',
+          { x: 0.6, y: 5.0, w: 8.8, h: 0.4, fontSize: 11, color: MUTED, align: 'right', fontFace: FONT, rtlMode: true });
+      }
+
+      /* ١١) شكرًا */
+      var s11 = baseSlide(INK);
+      s11.addText('شكرًا', { x: 0.7, y: 1.9, w: 8.6, h: 1, fontSize: 40, bold: true, color: CREAM, align: 'center', fontFace: FONT, rtlMode: true });
+      s11.addText('أسئلتكم وتوصياتكم', { x: 0.7, y: 3.0, w: 8.6, h: 0.6, fontSize: 16, color: 'C9C0AE', align: 'center', fontFace: FONT, rtlMode: true });
+      s11.addText(d.names.join(' · '), { x: 0.7, y: 3.7, w: 8.6, h: 0.5, fontSize: 13, color: '8F8878', align: 'center', fontFace: FONT, rtlMode: true });
+
+      var fname = 'عرض ' + shortTitle(plan.title || state.topic) + '.pptx';
+      await pptx.writeFile({ fileName: fname });
+      toast('العرض نزل — ' + arNum(pptx.slides.length) + ' شريحة.');
+    } catch (e) {
+      toast('مقدرتش أعمل العرض — اتأكد من النت (مكتبة العرض بتتحمّل أول مرة) وجرّب تاني.', true);
+    } finally {
+      if (el.btnSlides) el.btnSlides.disabled = false;
+    }
+  }
+
+  if (el.btnSlides) el.btnSlides.addEventListener('click', exportSlides);
+
+  /* ------------------------------------ 8د. رابط المشاركة (Hash) */
+  var SHARE_MAX = 9000;
+
+  function sharePayload(full, anon) {
+    var plan = state.plan || {};
+    var cover = coverData();
+    var form = state.follow || {};
+    var meta = readMeta();
+    var base = {
+      v: 1,
+      t: plan.title || state.topic,
+      m: { system: meta.system, systemLabel: meta.systemLabel, track: meta.track, trackLabel: meta.trackLabel, subject: plan.subjectKey || meta.subject, grade: plan.grade || meta.grade, pages: plan.pages || meta.pages },
+      s: anon ? '' : (form.school || cover.school || ''),
+      e: anon ? '' : (form.edu || cover.edu || ''),
+      sp: anon ? '' : (form.supervisor || cover.supervisor || ''),
+      sd: form.start || '',
+      dd: form.due || '',
+      an: anon ? 1 : 0,
+      n: anon ? [] : (form.students || []).map(function (st) { return (st.name || '').trim(); }).filter(Boolean),
+      mq: plan.mainQuestion || '',
+      sub: (plan.researches || []).map(function (r) { return { t: r.title, q: r.question || '' }; }),
+      tl: (form.stages || []).map(function (sg) { return { n: sg.name, a: sg.start || '', b: sg.due || '', st: sg.state || '' }; }),
+      src: ((state.sources && state.sources.items) || []).slice(0, 6).map(function (x) {
+        return { t: x.title, u: x.url, s: x.site || x.domain || '', y: x.year || '' };
+      })
+    };
+    if (!full) { base.b = 1; return base; }
+    base.full = {
+      scope: plan.scopeNote || '',
+      ab: plan.abstract || '',
+      intro: plan.introduction || [],
+      prob: plan.problem || '',
+      imp: plan.importance || [],
+      qs: plan.questions || [],
+      obj: plan.objectives || [],
+      hyp: plan.hypotheses || [],
+      res: plan.researches || [],
+      meth: plan.methodology || {},
+      r2: plan.results || [],
+      mat: plan.resultsMatrix || [],
+      disc: plan.discussion || [],
+      conc: plan.conclusion || [],
+      rec: plan.recommendations || [],
+      refl: plan.reflection || {},
+      f: {
+        reasons: form.reasons || [],
+        outcomes: form.outcomes || [],
+        students: (form.students || []).map(function (st, si) {
+          return {
+            name: anon ? '' : st.name,
+            role: st.role,
+            group: st.group,
+            subQ: st.subQ,
+            tools: st.tools || [],
+            idx: si
+          };
+        }),
+        aiRows: form.aiRows || [],
+        reviewNotes: form.reviewNotes || '',
+        reviewFixes: form.reviewFixes || ''
+      }
+    };
+    return base;
+  }
+
+  function shareUrl(payload) {
+    var packed = window.LZString.compressToEncodedURIComponent(JSON.stringify(payload));
+    return location.origin + location.pathname + '#plan=' + packed;
+  }
+
+  function shareConfirm(show) {
+    if (el.shareConfirm) el.shareConfirm.hidden = !show;
+  }
+
+  async function copyShareLink(anon) {
+    if (!state.plan) return;
+    shareConfirm(false);
+    if (el.btnShare) el.btnShare.disabled = true;
+    try {
+      await loadScript(CDN.lz);
+      if (!window.LZString) throw new Error('lz');
+      var full = shareUrl(sharePayload(true, anon));
+      var url = full, summary = false;
+      if (full.length > SHARE_MAX) {
+        url = shareUrl(sharePayload(false, anon));
+        summary = true;
+      }
+      var ok = false;
+      try {
+        await navigator.clipboard.writeText(url);
+        ok = true;
+      } catch (e) {
+        var ta = document.createElement('textarea');
+        ta.value = url;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+        ta.remove();
+      }
+      if (!ok) {
+        window.prompt('انسخ الرابط ده:', url);
+        return;
+      }
+      var anonNote = anon ? ' (من غير أسماء الطلبة والمدرسة والإدارة)' : '';
+      toast(summary
+        ? 'الرابط اتنسخ — بس دي نسخة ملخصة (العنوان والسؤال والأسئلة الفرعية والمراحل والمصادر) لأن الخطة الكاملة أطول من إنها تتحط في رابط.' + anonNote
+        : 'الرابط اتنسخ' + anonNote + '. أي حد معاه الرابط يقدر يقرأ الخطة والاستمارة ويبعته لغيره — قراءة بس، ومن غير مفتاح.');
+    } catch (e) {
+      toast('مقدرتش أعمل رابط المشاركة — اتأكد من النت وجرّب تاني.', true);
+    } finally {
+      if (el.btnShare) el.btnShare.disabled = false;
+    }
+  }
+  if (el.btnShare) el.btnShare.addEventListener('click', function () {
+    if (!state.plan) return;
+    if (el.shareConfirm) { el.shareConfirm.hidden = false; el.shareConfirm.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+    else copyShareLink(false);
+  });
+  if (el.btnWord) el.btnWord.addEventListener('click', function () { exportWord('plan'); });
+  if (el.btnWordResearch) el.btnWordResearch.addEventListener('click', function () { exportWord('research'); });
+  if (el.btnShareNames) el.btnShareNames.addEventListener('click', function () { copyShareLink(false); });
+  if (el.btnShareAnon) el.btnShareAnon.addEventListener('click', function () { copyShareLink(true); });
+  if (el.btnShareCancel) el.btnShareCancel.addEventListener('click', function () { shareConfirm(false); });
+
+  function readShareHash() {
+    var m = /#plan=([^&]+)/.exec(location.hash || '');
+    if (!m) return null;
+    try {
+      if (!window.LZString) return { error: true };
+      var json = window.LZString.decompressFromEncodedURIComponent(m[1]);
+      if (!json) return { error: true };
+      return JSON.parse(json);
+    } catch (e) { return { error: true }; }
+  }
+
+  function planFromShare(data) {
+    var built;
+    if (data.full) {
+      built = normalizePlan({
+        title: data.t,
+        mainQuestion: data.mq,
+        scopeNote: data.full.scope,
+        abstract: data.full.ab,
+        introduction: data.full.intro,
+        problem: data.full.prob,
+        importance: data.full.imp,
+        questions: data.full.qs,
+        objectives: data.full.obj,
+        hypotheses: data.full.hyp,
+        researches: data.full.res,
+        methodology: data.full.meth,
+        results: data.full.r2,
+        resultsMatrix: data.full.mat,
+        discussion: data.full.disc,
+        conclusion: data.full.conc,
+        recommendations: data.full.rec,
+        reflection: data.full.refl
+      });
+    } else {
+      built = normalizePlan({
+        title: data.t,
+        mainQuestion: data.mq,
+        introduction: [],
+        researches: (data.sub || []).map(function (x) { return { title: x.t, question: x.q, points: [] }; }),
+        conclusion: []
+      });
+    }
+    var m = data.m || {};
+    built.subjectKey = m.subject || 'general';
+    built.grade = m.grade || '';
+    built.pages = m.pages || '';
+    if (m.track && TRACKS[m.track] && el.track) el.track.value = m.track;
+    if (m.system && SYSTEMS[m.system]) el.system.value = m.system;
+    return built;
+  }
+
+  function formFromShare(data) {
+    var st = (data.full && data.full.f) || {};
+    var students = (data.sub || []).map(function (x, i) {
+      var fs = (st.students || [])[i] || {};
+      return {
+        name: (data.n || [])[i] || fs.name || '',
+        role: fs.role || (i === 0 ? 'قائد الفريق' : 'عضو فريق'),
+        group: fs.group || '',
+        mainQ: data.mq,
+        subQ: fs.subQ || x.q || '',
+        tools: fs.tools || [],
+        why: fs.why || '',
+        sample: fs.sample || '',
+        sources: fs.sources || '',
+        challenges: fs.challenges || ''
+      };
+    });
+    return {
+      title: data.t,
+      subject: subjectLabel((data.m && data.m.subject) || 'general'),
+      supervisor: data.sp || '',
+      teamCount: String((data.n || []).length || 1),
+      school: data.s || '',
+      edu: data.e || '',
+      start: data.sd || '',
+      due: data.dd || '',
+      mainQ: data.mq || '',
+      reasons: pad5(st.reasons || []),
+      outcomes: pad5(st.outcomes || []),
+      students: students,
+      stages: (data.tl || []).map(function (x) { return { name: x.n, start: x.a, due: x.b, state: x.st }; }),
+      aiRows: (st.aiRows && st.aiRows.length) ? st.aiRows : defaultAiRows(),
+      reviewNotes: st.reviewNotes || '',
+      reviewFixes: st.reviewFixes || ''
+    };
+  }
+
+  async function startShareView(data) {
+    state.readOnly = true;
+    document.body.classList.add('share-mode');
+    if (el.shareBanner) {
+      el.shareBanner.hidden = false;
+      if (el.shareBannerNote && data.b) {
+        el.shareBannerNote.textContent = 'دي نسخة ملخصة من الخطة (العنوان والسؤال والأسئلة الفرعية والمراحل والمصادر) — النسخة الكاملة أطول من إنها تتحط في رابط.';
+      }
+      if (el.shareBannerNote && data.an) {
+        el.shareBannerNote.textContent = 'نسخة من غير أسماء الطلبة والمدرسة والإدارة. الخطة والاستمارة للقراءة بس، وأي حد معاه الرابط يقدر يبعته لغيره.';
+      }
+    }
+    var plan = planFromShare(data);
+    state.plan = plan;
+    state.topic = data.t || '';
+    state.demo = false;
+    state.sources = { status: 'ok', provider: 'share', items: (data.src || []).map(function (x) {
+      return { title: x.t, url: x.u, site: x.s, domain: x.s, year: x.y };
+    }), note: 'المصادر دي محفوظة مع الخطة وقت المشاركة.' };
+    state.sharedForm = formFromShare(data);
+    setTitle(plan.title);
+    setMeta(plan, 'نسخة مشاركة');
+    await paint(plan, { sources: state.sources, instant: true });
+    setMeta(plan, 'نسخة مشاركة');
+    if (el.tabForm) el.tabForm.hidden = false;
+    if (state.sharedForm) renderFollow(false);
+    lockFormFields();
+  }
+
+  function lockFormFields() {
+    if (!el.formPanel) return;
+    el.formPanel.querySelectorAll('input, textarea, select').forEach(function (f) { f.readOnly = true; f.disabled = false; f.setAttribute('tabindex', '-1'); });
+    el.formPanel.querySelectorAll('.f-chip').forEach(function (c) { c.disabled = true; });
+    if (el.btnFormReset) el.btnFormReset.hidden = true;
+  }
 
   /* ------------------------------------------- 9. استمارة المتابعة */
   function followKey() { return state.plan && state.plan.demo ? 'demo' : (state.currentId || 'draft'); }
@@ -2327,6 +3549,7 @@
     for (var i = 0; i < 5; i++) {
       students.push({
         name: names[i] || '',
+        role: i === 0 ? 'قائد الفريق' : 'عضو فريق',
         group: '',
         mainQ: plan.mainQuestion || '',
         subQ: (researches[i] && researches[i].question) || '',
@@ -2356,6 +3579,7 @@
       outcomes: pad5(plan.formOutcomes),
       students: students,
       stages: stages,
+      aiRows: defaultAiRows(),
       reviewNotes: '',
       reviewFixes: ''
     };
@@ -2388,7 +3612,7 @@
 
   function renderFollow(force) {
     if (!el.formPanel) return;
-    var data = (!force && loadFollow()) || defaultFollow();
+    var data = (!force && (state.sharedForm || loadFollow())) || defaultFollow();
     state.follow = data;
 
     el.fTitle.value = data.title;
@@ -2483,6 +3707,7 @@
     var body = mk('div', 'f-student-body');
     body.hidden = i !== 0;
 
+    body.appendChild(fieldRow('fStRole' + (i + 1), st.role || (i === 0 ? 'قائد الفريق' : 'عضو فريق'), 'الدور في الفريق'));
     body.appendChild(fieldRow('fStGroup' + (i + 1), st.group, 'اسم المجموعة'));
     body.appendChild(fieldRow('fStSubQ' + (i + 1), st.subQ, 'السؤال الفرعي المسؤول عنه'));
 
@@ -2562,6 +3787,7 @@
       function val(id) { var f = $(id); return f ? f.value.trim() : ''; }
       return {
         name: nm ? nm.value.trim() : st.name,
+        role: val('fStRole' + n) || st.role || (i === 0 ? 'قائد الفريق' : 'عضو فريق'),
         group: val('fStGroup' + n),
         mainQ: data.mainQ,
         subQ: q ? q.value.trim() : st.subQ,
@@ -2588,12 +3814,27 @@
     return data;
   }
 
+  function refreshTeamTable() {
+    var host = document.getElementById('teamTable');
+    if (!host || !state.plan) return;
+    var rows = teamRows();
+    var tbody = host.querySelector('tbody');
+    if (!tbody || !rows.length) return;
+    tbody.innerHTML = '';
+    rows.forEach(function (r) {
+      var tr = document.createElement('tr');
+      r.forEach(function (c) { tr.appendChild(mk('td', null, c)); });
+      tbody.appendChild(tr);
+    });
+  }
+
   var followTimer = null;
   function scheduleFollowSave() {
     if (followTimer) clearTimeout(followTimer);
     followTimer = setTimeout(function () {
-      if (!state.plan) return;
+      if (!state.plan || state.readOnly) return;
       saveFollow(readFollow());
+      refreshTeamTable();
     }, 500);
   }
 
@@ -2621,19 +3862,30 @@
   syncKeyDot();
   restoreForm();
   syncSystemFields();
-  syncTrackField();
+  syncTrackField(true);
   bindEmptyState();
   renderPlansCount();
   prepareSources();
 
-  if (/[?&]settings(=1)?(&|$)/.test(location.search)) setTimeout(openSettings, 400);
-  if (/[?&]plans(=1)?(&|$)/.test(location.search)) setTimeout(openPlans, 400);
-  if (/[?&]demo(=1)?(&|$)/.test(location.search)) {
-    setTimeout(function () { if ($('btnDemo')) startDemo(); }, 350);
-  }
-  if (!geminiKey()) {
-    setTimeout(function () {
-      if (!geminiKey()) toast('ابدأ بمفتاح Gemini من الإعدادات — بيتحفظ على جهازك بس.');
-    }, 1600);
+  if (/#plan=/.test(location.hash || '')) {
+    /* رابط مشاركة: قراءة بس، من غير أي مفتاح ومن غير أي مكالمة للـAPI */
+    loadScript(CDN.lz).then(function () {
+      var data = readShareHash();
+      if (!data || data.error) { toast('رابط المشاركة ناقص أو تالف — اتأكد إنه اتنسخ كامل.', true); return; }
+      startShareView(data);
+    }).catch(function () {
+      toast('محتاج نت أول مرة عشان نفتح رابط المشاركة.', true);
+    });
+  } else {
+    if (/[?&]settings(=1)?(&|$)/.test(location.search)) setTimeout(openSettings, 400);
+    if (/[?&]plans(=1)?(&|$)/.test(location.search)) setTimeout(openPlans, 400);
+    if (/[?&]demo(=1)?(&|$)/.test(location.search)) {
+      setTimeout(function () { if ($('btnDemo')) startDemo(); }, 350);
+    }
+    if (!geminiKey()) {
+      setTimeout(function () {
+        if (!geminiKey()) toast('ابدأ بمفتاح Gemini من الإعدادات — بيتحفظ على جهازك بس.');
+      }, 1600);
+    }
   }
 })();

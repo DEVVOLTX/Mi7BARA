@@ -134,16 +134,22 @@
     <ol class="steps" id="steps" aria-live="polite">
       <li data-step="read"><i></i><span>قراءة الموضوع</span></li>
       <li data-step="question"><i></i><span>صياغة السؤال الرئيسي</span></li>
-      <li data-step="subs"><i></i><span>تقسيم الأبحاث الخمسة</span></li>
-      <li data-step="struct"><i></i><span>المقدمة والخاتمة</span></li>
-      <li data-step="sources"><i></i><span>جمع المصادر</span></li>
-      <li data-step="time"><i></i><span>رسم الخريطة الزمنية</span></li>
+      <li data-step="subs"><i></i><span>ترتيب المحاور الخمسة</span></li>
+      <li data-step="struct"><i></i><span>الملخص والمقدمة والمنهجية</span></li>
+      <li data-step="sources"><i></i><span>جمع المصادر والمراجع</span></li>
+      <li data-step="time"><i></i><span>النتائج والخريطة الزمنية</span></li>
     </ol>
   </section>
 
   <section class="sheet-zone" aria-label="الورقة">
+    <div class="share-banner" id="shareBanner" hidden>
+      <b>رابط مشاركة — عرض للقراءة بس.</b>
+      <span id="shareBannerNote">الخطة دي معمولة بمِحبرة، ومفيش تعديل ولا مفتاح هنا.</span>
+    </div>
+
     <div class="sheet-tabs" role="tablist" aria-label="الورقة والمدقّق">
-      <button class="sheet-tab is-active" id="tabPlan" type="button" role="tab" aria-selected="true">الورقة</button>
+      <button class="sheet-tab is-active" id="tabPlan" type="button" role="tab" aria-selected="true">الخطة</button>
+      <button class="sheet-tab" id="tabResearch" type="button" role="tab" aria-selected="false" hidden>البحث</button>
       <button class="sheet-tab" id="tabCheck" type="button" role="tab" aria-selected="false">المدقّق</button>
       <button class="sheet-tab" id="tabForm" type="button" role="tab" aria-selected="false" hidden>استمارة المتابعة</button>
     </div>
@@ -155,21 +161,23 @@
         <div class="sheet-meta" id="sheetMeta"></div>
       </div>
 
+      <div class="sheet-body" id="researchBody" hidden></div>
+
       <div class="sheet-body" id="sheetBody">
         <div class="empty" id="emptyState">
           <div class="empty-nib" aria-hidden="true">
             <svg viewBox="0 0 64 64" fill="none"><path d="M32 6c7 8.4 11.5 14.6 11.5 20a11.5 11.5 0 1 1-23 0C20.5 20.6 25 14.4 32 6Z" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M32 30v18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M25 52h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
           </div>
           <p class="empty-line">الورقة لسه فاضية.</p>
-          <p class="empty-hint">اكتب موضوعك في اللوحة، وهتبدأ تتكتب هنا سطر بسطر: السؤال، الأبحاث الخمسة، المصادر، والخريطة الزمنية.</p>
+          <p class="empty-hint">اكتب موضوعك في اللوحة، وهتبدأ تتكتب هنا سطر بسطر: الفهرس، الملخص، الأسئلة، المحاور الخمسة، النتائج، المراجع، واستمارة الإفصاح.</p>
           <button type="button" class="link-btn" id="btnDemo">شوف مثال جاهز</button>
           <div class="ghost-list" aria-hidden="true">
-            <div class="ghost"><span>01</span><b>السؤال الرئيسي</b><i></i></div>
-            <div class="ghost"><span>02</span><b>فهرس البحث</b><i></i></div>
-            <div class="ghost"><span>03</span><b>الأبحاث الخمسة</b><i></i></div>
-            <div class="ghost"><span>04</span><b>المقدمة والخاتمة</b><i></i></div>
-            <div class="ghost"><span>05</span><b>المصادر</b><i></i></div>
-            <div class="ghost"><span>06</span><b>الخريطة الزمنية</b><i></i></div>
+            <div class="ghost"><span>01</span><b>الملخص</b><i></i></div>
+            <div class="ghost"><span>02</span><b>المشكلة والأسئلة</b><i></i></div>
+            <div class="ghost"><span>03</span><b>المحاور الخمسة</b><i></i></div>
+            <div class="ghost"><span>04</span><b>النتائج والمناقشة</b><i></i></div>
+            <div class="ghost"><span>05</span><b>المراجع APA</b><i></i></div>
+            <div class="ghost"><span>06</span><b>استمارة الإفصاح</b><i></i></div>
           </div>
         </div>
       </div>
@@ -230,7 +238,7 @@
           <label class="f-field"><span>المادة الدراسية</span><input id="fSubject" type="text" maxlength="60"></label>
           <label class="f-field"><span>اسم المشرف / المعلم</span><input id="fSupervisor" type="text" maxlength="70"></label>
           <label class="f-field"><span>عدد أعضاء الفريق</span><input id="fTeamCount" type="number" min="1" max="99" step="1"></label>
-          <label class="f-field"><span>المدرسة</span><input id="fSchool" type="text" maxlength="90"></label>
+          <label class="f-field"><span>المدرسة</span><input id="fSchool" type="text" maxlength="90" placeholder="اسم المدرسة / الجامعة"></label>
           <label class="f-field"><span>الإدارة التعليمية</span><input id="fEdu" type="text" maxlength="70"></label>
           <label class="f-field"><span>تاريخ بدء المشروع</span><input id="fStart" type="date"></label>
           <label class="f-field"><span>الموعد النهائي للتسليم</span><input id="fDue" type="date"></label>
@@ -283,7 +291,11 @@
     <div class="sheet-tools" id="sheetTools" hidden>
       <button type="button" class="tool-btn primary" id="btnWord">
         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v10m0 0 3.5-3.5M12 14l-3.5-3.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 16v2.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-        نزّل Word
+        نزّل الخطة (Word)
+      </button>
+      <button type="button" class="tool-btn" id="btnWordResearch">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 4h8l4 4v12H6z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M14 4v4h4" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9 12h6M9 15.5h6M9 8.5h2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        نزّل البحث (Word)
       </button>
       <button type="button" class="tool-btn" id="btnPrint">
         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 8V4h10v4M7 18H5.5A1.5 1.5 0 0 1 4 16.5v-6A1.5 1.5 0 0 1 5.5 9h13A1.5 1.5 0 0 1 20 10.5v6a1.5 1.5 0 0 1-1.5 1.5H17" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><rect x="7" y="14" width="10" height="6" rx="1" stroke="currentColor" stroke-width="1.6"/></svg>
@@ -293,11 +305,29 @@
         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 8.5V6.5A1.5 1.5 0 0 1 5.5 5h4l1.6 2h7.4A1.5 1.5 0 0 1 20 8.5v9A1.5 1.5 0 0 1 18.5 19h-13A1.5 1.5 0 0 1 4 17.5v-9Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8.5 12.5h7M12 10v5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
         نزّل حزمة الفريق
       </button>
+      <button type="button" class="tool-btn" id="btnShare">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 13.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5L11 7.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M14 10.5a3.5 3.5 0 0 0-5 0L6.5 13a3.5 3.5 0 0 0 5 5l1.5-1.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        انسخ رابط المشاركة
+      </button>
+      <button type="button" class="tool-btn" id="btnSlides">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="5" width="17" height="11" rx="1.5" stroke="currentColor" stroke-width="1.6"/><path d="M12 16v3M8.5 19h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M7 9.5h10M7 12.5h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        نزّل العرض
+      </button>
       <button type="button" class="tool-btn" id="btnQA">
         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.5 5.5h15v10.2H11l-4.2 3.4v-3.4H4.5z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.6 9.2a2.4 2.4 0 1 1 3.3 2.2c-.6.3-.9.7-.9 1.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="12" cy="14.6" r=".9" fill="currentColor"/></svg>
         أسئلة المناقشة
       </button>
       <button type="button" class="tool-btn" id="btnAgain">خطة تانية</button>
+    </div>
+
+    <div class="share-confirm" id="shareConfirm" hidden>
+      <b>قبل ما تنسخ الرابط</b>
+      <p class="sc-warn">أي حد معاه الرابط ده يقدر يقرأ الخطة والاستمارة، ويقدر يبعته لغيره. الرابط للقراءة بس، ومش محمي بكلمة سر.</p>
+      <div class="sc-actions">
+        <button type="button" class="tool-btn primary" id="btnShareNames">انسخ الرابط بالأسماء</button>
+        <button type="button" class="tool-btn" id="btnShareAnon">انسخ من غير الأسماء</button>
+        <button type="button" class="link-btn" id="btnShareCancel">إلغاء</button>
+      </div>
     </div>
   </section>
 </main>
@@ -359,21 +389,25 @@
         <div class="key-head"><label>بيانات غلاف الـWord</label></div>
         <div class="cover-grid">
           <label class="field light">
-            <span>المؤسسة</span>
-            <select id="coverOrg">
-              <option value="kafr" selected>مدرسة كفر الحما الثانوية المشتركة</option>
-              <option value="cairo">جامعة القاهرة</option>
-              <option value="ain">جامعة عين شمس</option>
-              <option value="azhar">جامعة الأزهر</option>
-              <option value="alex">جامعة الإسكندرية</option>
-              <option value="mansoura">جامعة المنصورة</option>
-              <option value="tanta">جامعة طنطا</option>
-              <option value="zagazig">جامعة الزقازيق</option>
-              <option value="helwan">جامعة حلوان</option>
-              <option value="assiut">جامعة أسيوط</option>
-              <option value="auc">الجامعة الأمريكية بالقاهرة</option>
-              <option value="custom">مؤسسة تانية…</option>
-            </select>
+            <span>اسم المدرسة / الجامعة</span>
+            <input id="coverSchool" type="text" maxlength="90" list="orgList" placeholder="مثال: مدرسة صلاح سالم الثانوية بنين">
+            <datalist id="orgList">
+              <option value="صلاح سالم الثانوية بنين"></option>
+              <option value="جامعة القاهرة"></option>
+              <option value="جامعة عين شمس"></option>
+              <option value="جامعة الأزهر"></option>
+              <option value="جامعة الإسكندرية"></option>
+              <option value="جامعة المنصورة"></option>
+              <option value="جامعة طنطا"></option>
+              <option value="جامعة الزقازيق"></option>
+              <option value="جامعة حلوان"></option>
+              <option value="جامعة أسيوط"></option>
+              <option value="الجامعة الأمريكية بالقاهرة"></option>
+            </datalist>
+          </label>
+          <label class="field light">
+            <span>الإدارة التعليمية</span>
+            <input id="coverEdu" type="text" maxlength="70" placeholder="اختياري — مثال: كفر الدوار">
           </label>
           <label class="field light">
             <span>اللقب</span>
@@ -384,14 +418,6 @@
               <option value="doctor">دكتور</option>
               <option value="teacher">معلم</option>
             </select>
-          </label>
-          <label class="field light">
-            <span>اسم المؤسسة على الغلاف</span>
-            <input id="coverSchool" type="text" maxlength="90" placeholder="اسم المدرسة أو الجامعة">
-          </label>
-          <label class="field light">
-            <span>الإدارة التعليمية</span>
-            <input id="coverEdu" type="text" maxlength="70" placeholder="اختياري — مثال: كفر الدوار">
           </label>
           <label class="field light">
             <span>عدد الطلاب</span>
@@ -426,7 +452,7 @@
             <input id="coverYear" type="text" maxlength="20" placeholder="2026 / 2027">
           </label>
         </div>
-        <p class="key-hint">المؤسسة بتغيّر شكل الغلاف في الـWord، واللقب بيتكتب جنب الاسم (إعداد الطالب / إعداد الباحث…). لو كتبت أسماء الطلاب، العدد بيتحسب منهم والأسماء هي اللي تطلع على الغلاف (كل اسم في سطر). لو سبتها فاضية، «عدد الطلاب» هو اللي يطلع. كله بيتحفظ على جهازك.</p>
+        <p class="key-hint">اسم المدرسة/الجامعة هو اللي بيطلع على الغلاف وفي استمارة المتابعة وفي ملفات الطلبة، وشكله بيتحدد منه أوتوماتيك (مدرسة / جامعة / أزهر). اللقب بيتكتب جنب الاسم (إعداد الطالب / إعداد الباحث…). لو كتبت أسماء الطلاب، العدد بيتحسب منهم والأسماء هي اللي تطلع على الغلاف (كل اسم في سطر). لو سبتها فاضية، «عدد الطلاب» هو اللي يطلع. كله بيتحفظ على جهازك.</p>
       </div>
 
       <div class="modal-note">
