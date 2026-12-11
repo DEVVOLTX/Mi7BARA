@@ -1092,7 +1092,11 @@
     if (KIND_LABEL[item.kind]) meta.appendChild(mk('span', 'src-kind', KIND_LABEL[item.kind]));
     if (item.meta) meta.appendChild(mk('span', null, item.meta));
     row.appendChild(meta);
-    if (item.snippet) row.appendChild(mk('p', 'src-snippet', item.snippet));
+    if (item.snippet) {
+      var sn = mk('p', 'src-snippet' + (isLatinText(item.snippet) ? ' ltr' : ''), item.snippet);
+      if (isLatinText(item.snippet)) sn.setAttribute('dir', 'ltr');
+      row.appendChild(sn);
+    }
     return row;
   }
 
@@ -1147,10 +1151,23 @@
     setMeta(plan);
     el.sheetTools.hidden = true;
 
+    /* المصادر بتظهر في مكانين: قسم ٥ في تبويب «الخطة» وقسم ٩ في تبويب «البحث».
+       كل مكان بياخد نود لوحده — نفس النود في أبوين بيتنقل مش بيتكرر، والقسم التاني بيطلع فاضي. */
     var sourcesBox = mk('div');
+    var sourcesBoxR = mk('div');
     var preloaded = opts.sources || null;
-    if (preloaded) renderSources(sourcesBox, preloaded);
-    else sourcesBox.appendChild(srcStateNode('busy', 'بيدوّر على مصادر حقيقية…'));
+    function renderBothSources(res) {
+      renderSources(sourcesBox, res);
+      renderSources(sourcesBoxR, res);
+    }
+    function sourcesBusy(text) {
+      sourcesBox.innerHTML = '';
+      sourcesBoxR.innerHTML = '';
+      sourcesBox.appendChild(srcStateNode('busy', text));
+      sourcesBoxR.appendChild(srcStateNode('busy', text));
+    }
+    if (preloaded) renderBothSources(preloaded);
+    else sourcesBusy('بيدوّر على مصادر حقيقية…');
 
     /* ============ تبويب «الخطة» ============ */
     var secQ = sectionNode(1, 'السؤال الرئيسي', mainQuestionNode(plan));
@@ -1171,7 +1188,7 @@
     var r6 = sectionNode(6, PAPER_TOC[5], resultsNode(plan));
     var r7 = sectionNode(7, PAPER_TOC[6], listNode(plan.discussion));
     var r8 = sectionNode(8, PAPER_TOC[7], conclusionNode(plan));
-    var r9 = sectionNode(9, PAPER_TOC[8], sourcesBox, 'APA 7');
+    var r9 = sectionNode(9, PAPER_TOC[8], sourcesBoxR, 'APA 7');
     var r10 = sectionNode(10, PAPER_TOC[9], disclosureNode(), 'جدول ٣');
     var researchNodes = [rFront, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10];
     researchNodes.forEach(function (n) { el.researchBody.appendChild(n); });
@@ -1206,13 +1223,13 @@
 
     var sourcesSettled = sourcesPromise.then(function (res) {
       if (!preloaded) {
-        renderSources(sourcesBox, res);
+        renderBothSources(res);
         setStep('sources', 'done');
       }
       state.sources = res;
       return res;
     }).catch(function () {
-      if (!preloaded) renderSources(sourcesBox, { status: 'error', note: 'حصلت مشكلة وأنا بجيب المصادر. الخطة زي ما هي.' });
+      if (!preloaded) renderBothSources({ status: 'error', note: 'حصلت مشكلة وأنا بجيب المصادر. الخطة زي ما هي.' });
       setStep('sources', 'done');
       return null;
     });
@@ -1537,7 +1554,7 @@
         '" w:line="300" w:lineRule="auto"/><w:jc w:val="' + (o.align || 'both') + '"/></w:pPr>';
       return '<w:p>' + pPr + '<w:hyperlink r:id="' + id + '"><w:r>' +
         rpr({ size: o.size || 24, color: '0563C1', underline: true }) +
-        '<w:t xml:space="preserve">' + escXml(text) + '</w:t></w:r></w:hyperlink></w:p>';
+        '<w:t xml:space="preserve">' + '\u202A' + escXml(text) + '\u202C' + '</w:t></w:r></w:hyperlink></w:p>';
     }
 
     var PAGE_W = 9070;
