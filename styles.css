@@ -549,6 +549,34 @@ a{color:inherit}
 .key-head a{font-size:11px; color:var(--red); text-decoration:none; border-bottom:1px solid rgba(176,58,43,.35)}
 .req{font-size:9.5px; font-weight:600; color:var(--red); background:var(--red-soft); padding:2px 6px; border-radius:4px; margin-inline-start:5px}
 .opt{font-size:9.5px; font-weight:600; color:#6d6656; background:rgba(26,24,21,.07); padding:2px 6px; border-radius:4px; margin-inline-start:5px}
+
+/* مفتاح استمارة الإفصاح في الإعدادات */
+.ai-form-block{
+  padding:11px 13px; border:1px solid rgba(26,24,21,.12); border-radius:8px;
+  background:rgba(255,253,247,.62);
+}
+.switch-row{display:flex; align-items:flex-start; gap:11px; cursor:pointer}
+.switch-row input{position:absolute; width:1px; height:1px; margin:0; opacity:0; pointer-events:none}
+.switch-track{
+  position:relative; flex:0 0 auto; width:38px; height:22px; margin-top:1px;
+  border-radius:999px; background:rgba(26,24,21,.2);
+  transition:background .18s var(--ease);
+}
+.switch-dot{
+  position:absolute; top:3px; inset-inline-start:3px; width:16px; height:16px;
+  border-radius:50%; background:#fffdf7; box-shadow:0 1px 3px rgba(0,0,0,.28);
+  transition:transform .18s var(--ease);
+}
+.switch-row input:checked + .switch-track{background:#b03a2b}
+.switch-row input:checked + .switch-track .switch-dot{transform:translateX(-16px)}
+.switch-row input:focus-visible + .switch-track{box-shadow:0 0 0 3px rgba(176,58,43,.22)}
+.switch-copy{display:flex; flex-direction:column; gap:3px; min-width:0}
+.switch-copy b{font-size:12.5px; font-weight:600; line-height:1.65; color:#1c1913}
+.switch-copy em{font-style:normal; font-size:11px; line-height:1.75; color:#6d6656}
+
+/* استمارة الإفصاح مقفولة من الإعدادات: القسم وفهرسه بيختفوا من الورقة والطباعة */
+html.ai-form-off .sec-ai,
+html.ai-form-off .idx-ai{display:none !important}
 .key-row{display:flex; gap:7px}
 .key-row input{
   flex:1; height:40px; padding:0 12px;

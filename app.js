@@ -23,6 +23,7 @@
   var API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models/';
   var MAX_PLANS = 50;
   var LS_FOLLOW = 'mihbara.follow';
+  var LS_AI_FORM = 'mihbara.aiForm';
 
   var STAGES = [
     'التهيئة وإعداد الخطة',
@@ -202,6 +203,7 @@
     btnPlans: $('btnPlans'), plansCount: $('plansCount'), plansDrawer: $('plansDrawer'),
     plansScrim: $('plansScrim'), btnClosePlans: $('btnClosePlans'), plansList: $('plansList'), plansFoot: $('plansFoot'),
     modal: $('settingsModal'), geminiKey: $('geminiKey'), tavilyKey: $('tavilyKey'), model: $('model'),
+    aiFormToggle: $('aiFormToggle'),
     coverStudent: $('coverStudent'), coverSchool: $('coverSchool'), coverSupervisor: $('coverSupervisor'), coverYear: $('coverYear'),
     coverCount: $('coverCount'),
     coverStudent2: $('coverStudent2'), coverStudent3: $('coverStudent3'), coverStudent4: $('coverStudent4'), coverStudent5: $('coverStudent5'),
@@ -245,6 +247,24 @@
   }
 
   function syncKeyDot() { if (el.keyDot) el.keyDot.hidden = !geminiKey(); }
+
+  /* خيار الإعدادات: هل استمارة الإفصاح تتحط في ملف البحث ولا لأ. مفعّلة افتراضيًا. */
+  function aiFormEnabled() {
+    var v = store.get(LS_AI_FORM, null);
+    if (v === null || v === '') return true;
+    return v !== '0';
+  }
+  /* بيخفي قسم الاستمارة وفهارسها من ورقة الشاشة ومن الطباعة، والملف بيتحكم فيه وقت التصدير. */
+  function applyAiFormClass() {
+    document.documentElement.classList.toggle('ai-form-off', !aiFormEnabled());
+  }
+  /* لو الاستمارة مقفولة، أي سطر في نص الخطة بيشاور عليها بيتحوّل لصيغة محايدة. */
+  function aiRefText(t) {
+    var s = String(t == null ? '' : t);
+    if (!s || s.indexOf('استمارة الإفصاح') < 0 || aiFormEnabled()) return s;
+    return s.replace(/\s*مذكورة في استمارة الإفصاح/g, ' مذكورة في تقرير الفريق')
+      .replace(/استمارة الإفصاح/g, 'تقرير الفريق');
+  }
 
   /* --------------------------------------------------- 2. Gemini API */
   function AppError(userMessage, detail) {
@@ -697,13 +717,26 @@
     { k: 'check', h: 'كيف تحقّق الفريق من المحتوى' }
   ];
 
+  /* اسم الأداة في الاستمارة: مِحبرة نفسها، ومكتوب جنبها إن الطالب هو اللي طوّرها. */
+  var AI_TOOL_LABEL = 'مِحبرة: من تطوير عمرو عصام ناصر طه \u00B7 \u200E@DevVoltX';
+  var AI_TOOL_LEGACY = 'مِحبرة (مساعد بحث بالذكاء الاصطناعي)';
+
   function defaultAiRows() {
     return [{
-      tool: 'مِحبرة (مساعد بحث بالذكاء الاصطناعي)',
+      tool: AI_TOOL_LABEL,
       purpose: 'تخطيط البحث وترتيب المحاور وصياغة مسودة الأسئلة والنقاط',
       stage: 'التخطيط والصياغة',
       check: 'الفريق راجع كل نص وعدّله قبل التسليم، والمسؤولية النهائية على الفريق'
     }];
+  }
+
+  /* صف محفوظ من نسخة قديمة بياخد الاسم الجديد بدل ما يفضل القديم. */
+  function normalizeAiRows(rows) {
+    if (!Array.isArray(rows)) return rows;
+    rows.forEach(function (r) {
+      if (r && String(r.tool || '').trim() === AI_TOOL_LEGACY) r.tool = AI_TOOL_LABEL;
+    });
+    return rows;
   }
 
   function currentFollowData() {
@@ -718,12 +751,12 @@
   function aiRowsRef() {
     var f = currentFollowData();
     if (!Array.isArray(f.aiRows) || !f.aiRows.length) f.aiRows = defaultAiRows();
-    return f.aiRows;
+    return normalizeAiRows(f.aiRows);
   }
 
   function listNode(items, cls) {
     var ul = mk('ul', cls || 'mini-list');
-    (items || []).forEach(function (x) { ul.appendChild(mk('li', null, x)); });
+    (items || []).forEach(function (x) { ul.appendChild(mk('li', null, aiRefText(x))); });
     return ul;
   }
 
@@ -816,7 +849,7 @@
     a.appendChild(mk('p', 'mini-head', 'فهرس المحتويات'));
     var list = mk('div', 'index-list');
     PAPER_TOC.forEach(function (t, i) {
-      var row = mk('div', 'index-row');
+      var row = mk('div', 'index-row' + (i === 9 ? ' idx-ai' : ''));
       row.appendChild(mk('b', null, arNum(i + 1)));
       row.appendChild(mk('span', null, t));
       row.appendChild(mk('i', null, ''));
@@ -826,8 +859,8 @@
     var b = mk('div', 'front-block');
     b.appendChild(mk('p', 'mini-head', 'فهرس الجداول'));
     var l2 = mk('div', 'index-list idx-tables');
-    TABLES_TOC.forEach(function (t) {
-      var row = mk('div', 'index-row');
+    TABLES_TOC.forEach(function (t, i) {
+      var row = mk('div', 'index-row' + (i === 2 ? ' idx-ai' : ''));
       row.appendChild(mk('b', null, 'جدول ' + t.n));
       row.appendChild(mk('span', null, t.t));
       row.appendChild(mk('i', null, t.where));
@@ -854,7 +887,7 @@
   function introNode(plan) {
     var wrap = mk('div');
     var paras = mk('div', 'para-list');
-    plan.introduction.forEach(function (t) { paras.appendChild(mk('p', 'para', t)); });
+    plan.introduction.forEach(function (t) { paras.appendChild(mk('p', 'para', aiRefText(t))); });
     if (paras.childNodes.length) wrap.appendChild(paras);
     if (plan.problem) wrap.appendChild(subBlock('مشكلة البحث', mk('p', 'para', plan.problem)));
     if (plan.importance.length) wrap.appendChild(subBlock('أهمية البحث', listNode(plan.importance)));
@@ -869,7 +902,7 @@
       var r = (state.plan && state.plan.researches[i]) || {};
       rows.push([
         arNum(rows.length + 1),
-        st.name || ('الطالب ' + arNum(i + 1)),
+        st.name || ('الطالب ' + studentNo(i)),
         st.role || (rows.length === 0 ? 'قائد الفريق' : 'عضو فريق'),
         st.subQ || r.question || '—',
         'المرحلة ' + (ORDINALS_F[i] || arNum(i + 1))
@@ -1190,6 +1223,7 @@
     var r8 = sectionNode(8, PAPER_TOC[7], conclusionNode(plan));
     var r9 = sectionNode(9, PAPER_TOC[8], sourcesBoxR, 'APA 7');
     var r10 = sectionNode(10, PAPER_TOC[9], disclosureNode(), 'جدول ٣');
+    r10.classList.add('sec-ai');
     var researchNodes = [rFront, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10];
     researchNodes.forEach(function (n) { el.researchBody.appendChild(n); });
     researchNodes.forEach(function (n) { n.classList.add('on'); });
@@ -1488,6 +1522,13 @@
     return String(n).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[+d]; });
   }
 
+  /* ترقيم الطالب يبدأ من ١ دائمًا، مهما كان الاندكس جاي منين (صفر أو نص أو مش موجود). */
+  function studentNo(i) {
+    var n = parseInt(i, 10);
+    if (!isFinite(n) || n < 0) n = 0;
+    return arNum(n + 1);
+  }
+
   function authorNames(cover) {
     return [cover.student, cover.student2, cover.student3, cover.student4, cover.student5]
       .map(function (n) { return (n || '').trim(); })
@@ -1566,11 +1607,14 @@
         '<w:vAlign w:val="center"/></w:tcPr>';
       return '<w:tc>' + tcPr + para(text, {
         size: o.size || 22, bold: o.bold, align: o.align || 'right',
-        after: 0, line: 280, color: o.color
+        after: o.after == null ? 0 : o.after, line: 280, color: o.color, keepNext: o.keepNext
       }) + '</w:tc>';
     }
 
-    function table(rows, widths) {
+    function table(rows, widths, opts) {
+      opts = opts || {};
+      /* جدول قصير = يفضل في صفحة واحدة: keepNext على كل الصفوف ما عدا الأخير. */
+      var keepAll = opts.keepTogether !== false && rows.length <= 12;
       var out = '<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="5000" w:type="pct"/>' +
         '<w:tblBorders>' +
         '<w:top w:val="single" w:sz="4" w:space="0" w:color="9A9287"/>' +
@@ -1583,18 +1627,22 @@
       widths.forEach(function (w) { out += '<w:gridCol w:w="' + Math.round(PAGE_W * w / 100) + '"/>'; });
       out += '</w:tblGrid>';
       rows.forEach(function (r, ri) {
+        var isLast = ri === rows.length - 1;
         out += '<w:tr><w:trPr><w:cantSplit/>' + (ri === 0 ? '<w:tblHeader/>' : '') + '</w:trPr>';
         r.forEach(function (c, ci) {
-          out += cellXml(c.text, widths[ci], { bold: c.bold, shade: c.shade, align: c.align, size: c.size, color: c.color });
+          out += cellXml(c.text, widths[ci], {
+            bold: c.bold, shade: c.shade, align: c.align, size: c.size, color: c.color,
+            keepNext: keepAll && !isLast, after: isLast ? 140 : 0
+          });
         });
         out += '</w:tr>';
       });
       out += '</w:tbl>';
-      return out + para('', { after: 100 });
+      return out + tinyPara();
     }
 
     function secTitle(t) {
-      return para(t, { size: 28, bold: true, align: 'right', after: 120, keepNext: true, color: '7A2E22' });
+      return para(t, { size: 28, bold: true, align: 'right', before: 160, after: 120, keepNext: true, color: '7A2E22' });
     }
 
     var body = '';
@@ -1606,10 +1654,10 @@
       var st = model.solo.student, si = model.solo.index;
       var fm = model.form || {};
       body += para('خطة عمل الطالب', { size: 34, bold: true, align: 'center', after: 60 });
-      body += para((st.name || ('الطالب ' + arNum(si + 1))) + ' — ' + (fm.title || plan.title || ''),
+      body += para((st.name || ('الطالب ' + studentNo(si))) + ' — ' + (fm.title || plan.title || ''),
         { size: 26, bold: true, align: 'center', after: 240, color: '6B6459' });
       var soloRows = [
-        ['الطالب', st.name || ('الطالب ' + arNum(si + 1))],
+        ['الطالب', st.name || ('الطالب ' + studentNo(si))],
         ['المجموعة', st.group],
         ['المدرسة', fm.school || cover.school],
         ['الصف / السنة', plan.grade],
@@ -1642,7 +1690,7 @@
           '</w:tr>';
       });
       soloTbl += '</w:tbl>';
-      body += soloTbl + para('', { after: 160 });
+      body += soloTbl + tinyPara();
       var soloSect = '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>' +
         '<w:pgMar w:top="1418" w:right="1418" w:bottom="1418" w:left="1418" w:header="708" w:footer="708" w:gutter="0"/>' +
         '<w:bidi/><w:docGrid w:linePitch="360"/></w:sectPr>';
@@ -1751,17 +1799,26 @@
       body += para('العام الدراسي: ' + cover.year, { size: 27, align: 'center', after: 90, line: 300 });
     }
 
-    function hSection(n, title) {
-      return para(arNum(n) + '.  ' + title, { size: 34, bold: true, after: 200, pageBreakBefore: true, keepNext: true });
+    /* فصل صفحة اختياري: الأقسام الرئيسية بتتدفق ورا بعضها، والفصل بس للغلاف والفهارس وأول قسم. */
+    function hSection(n, title, brk) {
+      return para(arNum(n) + '.  ' + title, {
+        size: 34, bold: true, before: brk ? 0 : 260, after: 200,
+        pageBreakBefore: !!brk, keepNext: true
+      });
+    }
+    /* باراجراف رفيع جدًا بدل الباراجرافات الفاضية اللي كانت بتتحدد للتباعد. */
+    function tinyPara() {
+      return '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="40" w:lineRule="exact"/></w:pPr>' +
+        '<w:r><w:rPr><w:sz w:val="4"/><w:szCs w:val="4"/></w:rPr><w:t xml:space="preserve"> </w:t></w:r></w:p>';
     }
     function hSub(t) {
       return para(t, { size: 26, bold: true, after: 90, keepNext: true, color: '7A2E22' });
     }
-    function pBody(t) { return para(t, { size: 28, after: 140 }); }
+    function pBody(t) { return para(aiRefText(t), { size: 28, after: 120 }); }
     function pList(arr, size) {
       var out = '';
       (arr || []).forEach(function (x, i) {
-        out += para(arNum(i + 1) + '.  ' + x, { size: size || 27, after: 90, line: 320 });
+        out += para(arNum(i + 1) + '.  ' + aiRefText(x), { size: size || 27, after: 65, line: 320 });
       });
       return out;
     }
@@ -1795,7 +1852,6 @@
       if (r.question) body += para('سؤال البحث: ' + r.question, { size: 26, bold: true, after: 90 });
       body += para('المطلوب: صفحتين — حوّل كل نقطة تحت لفقرة كاملة بأمثلة.', { size: 22, color: '777777', after: 140 });
       body += pList(r.points);
-      body += para('', { after: 60 });
     });
 
     body += hSub('المقدمة والخاتمة');
@@ -1810,10 +1866,9 @@
       body += para('لسه مفيش مصادر محفوظة مع الخطة دي. ارجع لمِحبرة وجرّب «خطة تانية» عشان تتجمع المصادر.', { size: 26, color: '777777' });
     } else {
       planSources.forEach(function (r, i) {
-        body += para(arNum(i + 1) + '.  ' + (r.title || r.url), { size: 26, after: 20, line: 320 });
         var sub = [r.site || r.domain || '', r.year || ''].filter(Boolean).join(' · ');
-        if (sub) body += para(sub, { size: 22, after: 20, line: 280, color: '555555' });
-        body += linkPara(r.url, r.url, { size: 20, after: 120 });
+        body += para(arNum(i + 1) + '.  ' + (r.title || r.url) + (sub ? ' — ' + sub : ''), { size: 26, after: 20, line: 320 });
+        body += linkPara(r.url, r.url, { size: 20, after: 70 });
       });
     }
 
@@ -1829,18 +1884,22 @@
 
     /* ============ ملف البحث ============ */
     if (docKind === 'research') {
+    /* خيار الإعدادات: لو الاستمارة مقفولة، قسمها وفهارسها مش بيطلعوا في الـWord خالص. */
+    var withAiForm = aiFormEnabled();
     /* ---- فهرس المحتويات وفهرس الجداول ---- */
     body += para('فهرس المحتويات', { size: 36, bold: true, align: 'center', after: 240, pageBreakBefore: true, keepNext: true });
     PAPER_TOC.forEach(function (t, i) {
+      if (i === 9 && !withAiForm) return;
       body += para(arNum(i + 1) + '.  ' + t, { size: 26, after: 90, line: 320 });
     });
     body += para('فهرس الجداول', { size: 30, bold: true, align: 'center', before: 320, after: 180, keepNext: true });
-    TABLES_TOC.forEach(function (t) {
+    TABLES_TOC.forEach(function (t, i) {
+      if (i === 2 && !withAiForm) return;
       body += para('جدول (' + t.n + '): ' + t.t + ' — ' + t.where, { size: 24, after: 90, line: 300 });
     });
 
     /* ---- ١. الملخص ---- */
-    body += hSection(1, PAPER_TOC[0]);
+    body += hSection(1, PAPER_TOC[0], true);
     body += pBody(plan.abstract || '—');
     if (plan.keywords.length) {
       body += para('الكلمات المفتاحية: ' + plan.keywords.join('، '), { size: 24, after: 120, color: '555555' });
@@ -1864,7 +1923,7 @@
       var rr = plan.researches[i] || {};
       teamW.push([
         { text: arNum(teamW.length + 1), align: 'center' },
-        { text: st.name || ('الطالب ' + arNum(i + 1)), bold: true },
+        { text: st.name || ('الطالب ' + studentNo(i)), bold: true },
         { text: st.role || (teamW.length === 0 ? 'قائد الفريق' : 'عضو فريق') },
         { text: st.subQ || rr.question || '—' },
         { text: 'المرحلة ' + (ORDINALS_F[i] || arNum(i + 1)), align: 'center' }
@@ -1874,7 +1933,7 @@
       plan.researches.forEach(function (r, i) {
         teamW.push([
           { text: arNum(i + 1), align: 'center' },
-          { text: 'الطالب ' + arNum(i + 1), bold: true },
+          { text: 'الطالب ' + studentNo(i), bold: true },
           { text: i === 0 ? 'قائد الفريق' : 'عضو فريق' },
           { text: r.question || '—' },
           { text: 'المرحلة ' + (ORDINALS_F[i] || arNum(i + 1)), align: 'center' }
@@ -1896,10 +1955,9 @@
     body += hSection(4, PAPER_TOC[3]);
     plan.researches.forEach(function (r, i) {
       body += para('المرحلة ' + (ORDINALS_F[i] || arNum(i + 1)) + ': ' + r.title + (r.years ? ' (' + r.years + ')' : ''),
-        { size: 28, bold: true, after: 100, keepNext: true, color: '7A2E22' });
+        { size: 28, bold: true, before: i === 0 ? 0 : 200, after: 100, keepNext: true, color: '7A2E22' });
       if (r.question) body += para('السؤال الفرعي: ' + r.question, { size: 26, bold: true, after: 90 });
       body += pList(r.points);
-      body += para('', { after: 60 });
     });
 
     /* ---- ٥. المنهجية وإجراءات الدراسة ---- */
@@ -1967,9 +2025,10 @@
       body += para('المراجع بأسلوب APA 7 ومرتّبة أبجديًا. اللي من غير سنة مكتوب (n.d.)، واللي من غير مؤلف مكتوب باسم الموقع.', { size: 22, color: '777777', after: 120 });
     }
 
-    /* ---- ١٠. استمارة الإفصاح ---- */
+    /* ---- ١٠. استمارة الإفصاح (بتختفي بالكامل لو الخيار مقفول في الإعدادات) ---- */
+    if (withAiForm) {
     body += hSection(10, PAPER_TOC[9]);
-    var aiRows = (fmv.aiRows && fmv.aiRows.length) ? fmv.aiRows : defaultAiRows();
+    var aiRows = normalizeAiRows((fmv.aiRows && fmv.aiRows.length) ? fmv.aiRows : defaultAiRows());
     body += tCaption('٣', TABLES_TOC[2].t);
     body += table([[
       { text: 'الأداة / الخدمة', bold: true, shade: true, align: 'center' },
@@ -1981,6 +2040,7 @@
     })), [24, 28, 16, 32]);
     body += para('الصف الأول بيتولّد تلقائيًا لأن مِحبرة اتستخدمت في التخطيط والصياغة. عدّل الصفوف أو ضيف الأدوات اللي فريقك استخدمها فعلاً قبل التسليم.',
       { size: 22, color: '777777', after: 140 });
+    }
 
     }
 
@@ -1998,7 +2058,7 @@
         }), [30, 70]);
       }
 
-      body += para('استمارة المتابعة', { size: 34, bold: true, align: 'center', after: 40, pageBreakBefore: true, keepNext: true });
+      body += para('استمارة المتابعة', { size: 34, bold: true, align: 'center', before: 260, after: 40, keepNext: true });
       body += para('مشروع بحثي — ' + (form.subject || subjLabel), { size: 24, align: 'center', after: 260, color: '6B6459' });
 
       body += secTitle('١) بيانات المشروع والفريق');
@@ -2031,12 +2091,12 @@
         { text: 'الطالب', bold: true, shade: true, align: 'center' },
         { text: 'السؤال الفرعي المسؤول عنه', bold: true, shade: true, align: 'center' }
       ]].concat(form.students.map(function (st, i) {
-        return [{ text: st.name || ('الطالب ' + arNum(i + 1)), bold: true }, { text: st.subQ || '—' }];
+        return [{ text: st.name || ('الطالب ' + studentNo(i)), bold: true }, { text: st.subQ || '—' }];
       })), [28, 72]);
 
       body += secTitle('٦) خطة العمل الفردية');
       form.students.forEach(function (st, i) {
-        body += para('الطالب ' + arNum(i + 1) + (st.name ? ': ' + st.name : ''),
+        body += para('الطالب ' + studentNo(i) + (st.name ? ': ' + st.name : ''),
           { size: 26, bold: true, align: 'both', after: 100, keepNext: true });
         body += kv([
           ['اسم المجموعة', st.group],
@@ -2524,6 +2584,7 @@
     el.geminiKey.value = geminiKey();
     el.tavilyKey.value = tavilyKey();
     el.model.value = modelId();
+    if (el.aiFormToggle) el.aiFormToggle.checked = aiFormEnabled();
     var c = coverData();
     el.coverStudent.value = c.student;
     el.coverCount.value = c.count || '1';
@@ -2551,6 +2612,8 @@
     if (g) store.set(LS_KEY, g); else store.del(LS_KEY);
     if (t) store.set(LS_TAVILY, t); else store.del(LS_TAVILY);
     store.set(LS_MODEL, el.model.value);
+    store.set(LS_AI_FORM, (el.aiFormToggle && el.aiFormToggle.checked) ? '1' : '0');
+    applyAiFormClass();
     store.set(LS_COVER, JSON.stringify({
       student: el.coverStudent.value.trim(),
       count: el.coverCount.value.trim() || '1',
@@ -3715,7 +3778,7 @@
     var box = mk('div', 'f-student');
     var head = mk('button', 'f-student-head');
     head.type = 'button';
-    head.appendChild(mk('b', null, 'الطالب ' + arNum(i + 1)));
+    head.appendChild(mk('b', null, 'الطالب ' + studentNo(i)));
     head.appendChild(mk('span', null, st.name || 'من غير اسم'));
     var chev = mk('i', null, '▾');
     head.appendChild(chev);
@@ -3877,6 +3940,7 @@
   /* ------------------------------------------------------------ إقلاع */
   document.documentElement.classList.toggle('hide-volt-print', !VOLT_PRINT);
   syncKeyDot();
+  applyAiFormClass();
   restoreForm();
   syncSystemFields();
   syncTrackField(true);
