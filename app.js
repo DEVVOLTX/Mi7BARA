@@ -47,11 +47,13 @@
   // مفتاح واحد للبراندنج في الطباعة/الـPDF: true = كارت VoltHub والفوتر بيظهروا، false = بيختفوا (الشاشة زي ما هي).
   var VOLT_PRINT = true;
 
+  /* مفيش أي قيمة افتراضية هنا: اسم الطالب والمشرف والمدرسة والإدارة والعام الدراسي
+     كلهم فاضيين، والمستخدم هو اللي بيكتبهم. */
   var COVER_DEFAULTS = {
-    student: 'عمرو طه',
+    student: '',
     school: '',
-    supervisor: 'مستر طارق عبد العزيز',
-    year: '2026 / 2027',
+    supervisor: '',
+    year: '',
     org: 'kafr',
     rank: 'student',
     edu: '',
@@ -120,6 +122,40 @@
       structure: 'غلاف، مقدمة، أقسام البحث، خاتمة، مراجع'
     }
   };
+
+  /* شكل المخرج: «official» = استمارة المشروع البحثي الوزارية (الافتراضي في البكالوريا)،
+     «academic» = البحث الأكاديمي الحر بالشكل القديم. */
+  var SHAPES = {
+    official: { label: 'استمارة المشروع البحثي' },
+    academic: { label: 'بحث أكاديمي حر' }
+  };
+
+  function shapeDefaultFor(systemId) { return systemId === 'bac' ? 'official' : 'academic'; }
+
+  function shapeMode() {
+    var v = el.shape ? el.shape.value : '';
+    return SHAPES[v] ? v : 'academic';
+  }
+
+  /* الاستمارة الوزارية للبكالوريا بس؛ أي نظام تاني بيرجع للبحث الأكاديمي. */
+  function officialMode() {
+    return shapeMode() === 'official' && (el.system ? el.system.value : 'bac') === 'bac';
+  }
+
+  /* نص زرار التنزيل من غير ما نلمس الأيقونة اللي جواه. */
+  function setBtnLabel(btn, text) {
+    if (!btn) return;
+    for (var i = btn.childNodes.length - 1; i >= 0; i--) {
+      if (btn.childNodes[i].nodeType === 3) { btn.childNodes[i].nodeValue = text; return; }
+    }
+  }
+
+  function syncShapeLabels(isOfficial) {
+    if (el.tabResearch) el.tabResearch.textContent = isOfficial ? 'الاستمارة' : 'البحث';
+    setBtnLabel(el.btnWordResearch, isOfficial ? 'نزّل الاستمارة (Word)' : 'نزّل البحث (Word)');
+    var more = $('btnResearchMore');
+    if (more) more.setAttribute('aria-label', isOfficial ? 'صيغ تنزيل الاستمارة' : 'صيغ تنزيل البحث');
+  }
 
   function systemInfo() {
     var id = el.system ? el.system.value : 'bac';
@@ -194,6 +230,7 @@
     topic: $('topic'), charCount: $('charCount'), form: $('planForm'), buildBtn: $('buildBtn'),
     system: $('system'), sysOther: $('sysOther'), sysOtherWrap: $('sysOtherWrap'), checkRulesWrap: $('checkRulesWrap'), checkRules: $('checkRules'),
     track: $('track'), trackWrap: $('trackWrap'),
+    shape: $('shape'), shapeWrap: $('shapeWrap'),
     subject: $('subject'), grade: $('grade'), pages: $('pages'), lang: $('lang'),
     steps: $('steps'), sheet: $('sheet'), sheetTitle: $('sheetTitle'), sheetMeta: $('sheetMeta'),
     sheetBody: $('sheetBody'), sheetTools: $('sheetTools'), emptyState: $('emptyState'), btnDemo: $('btnDemo'),
@@ -210,7 +247,7 @@
     coverRank: $('coverRank'), coverEdu: $('coverEdu'), voltBlock: $('voltBlock'),
     tabForm: $('tabForm'), formPanel: $('formPanel'), formMeta: $('formMeta'), formSaveState: $('formSaveState'),
     fTitle: $('fTitle'), fSubject: $('fSubject'), fSupervisor: $('fSupervisor'), fTeamCount: $('fTeamCount'),
-    fSchool: $('fSchool'), fEdu: $('fEdu'), fStart: $('fStart'), fDue: $('fDue'), fMainQ: $('fMainQ'),
+    fSchool: $('fSchool'), fEdu: $('fEdu'), fStart: $('fStart'), fDue: $('fDue'), fMainQ: $('fMainQ'), fGroup: $('fGroup'),
     fReasons: $('fReasons'), fOutcomes: $('fOutcomes'), fSubQ: $('fSubQ'), fIndividual: $('fIndividual'),
     fTimeline: $('fTimeline'), fReviewNotes: $('fReviewNotes'), fReviewFixes: $('fReviewFixes'),
     btnFormReset: $('btnFormReset'), btnBundle: $('btnBundle'), btnSlides: $('btnSlides'),
@@ -609,9 +646,11 @@
     var t = value == null ? '' : String(value);
     if (!AR_RE.test(t)) return t;
     t = arabizePunct(t);
+    /* المدى بين سنتين بيتحفظ بشرطة (–) ومش بيتحوّل فاصلة مع باقي الشرطات. */
     t = t.replace(/(\u200E?)(\d{4})\s*[-\u2013\u2014]\s*(\d{4})(\u200E?)/g,
-      function (m, a, b, c, d) { return (a || LRM) + b + '\u2013' + c + (d || LRM); });
+      function (m, a, b, c, d) { return (a || LRM) + b + '\u0001' + c + (d || LRM); });
     t = t.replace(/\s*[\u2014\u2013]\s*/g, '\u060C ');
+    t = t.replace(/\u0001/g, '\u2013');
     t = t.replace(/\(([^()]*)\)/g, function (m, inner) {
       var mark = AR_RE.test(inner) ? RLM : LRM;
       return mark + '(' + inner + ')' + mark;
@@ -914,6 +953,7 @@
   }
 
   function tableCaption(num, title) {
+    if (num == null) return mk('p', 'pt-cap', title);
     return mk('p', 'pt-cap', 'جدول (' + num + '): ' + title);
   }
 
@@ -934,6 +974,340 @@
     tbl.appendChild(tbody);
     wrap.appendChild(tbl);
     return wrap;
+  }
+
+  /* ============ استمارة المشروع البحثي (وزارة التربية والتعليم) ============
+     ترتيب الاستمارة الرسمية: غلاف، بيانات المشروع والفريق، صفحة لكل طالب،
+     فهرس وتوزيع الأسئلة الفرعية، مقدمة وأهمية وأهداف، خمسة أقسام كل واحد
+     بسؤال صاحبه وبمصادره، خلاصة مشتركة، مراجع، وملحق الاستبيان لو الأداة استبيان. */
+
+  var OFFICIAL_LINE = 'أول دفعة لنظام البكالوريا المصرية – الصف الثاني';
+  var FILL_LINE = '……………………………………';
+
+  /* أي خانة فاضية بتطلع خط منقط يتملا، مش قيمة افتراضية. */
+  function fillLine(v) {
+    var s = String(v == null ? '' : v).trim();
+    return s || FILL_LINE;
+  }
+
+  function fmtDateOut(d) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || ''));
+    return m ? (m[3] + '/' + m[2] + '/' + m[1]) : '';
+  }
+
+  /* أرقام وشرطة في وسط سطر عربي: بنقفلها في اتجاه LTR عشان ترتيبها ميتقلبش. */
+  function ltrRun(s) {
+    return '\u202A' + String(s == null ? '' : s) + '\u202C';
+  }
+
+  /* غلاف الاستمارة: نفس بيانات الغلاف، ولو الرابط مشاركة بياخد أسماء النسخة المشتركة. */
+  function officialCover() {
+    var c = coverData();
+    if (state.readOnly) {
+      var sf = state.sharedForm || {};
+      var nm = ((sf.students || []).map(function (s) { return (s.name || '').trim(); })).filter(Boolean);
+      c = {
+        student: nm[0] || '', student2: nm[1] || '', student3: nm[2] || '',
+        student4: nm[3] || '', student5: nm[4] || '',
+        school: sf.school || '', edu: sf.edu || '', supervisor: sf.supervisor || '',
+        year: '', count: String(nm.length || 1), rank: 'student'
+      };
+    }
+    return c;
+  }
+
+  /* صفحة لكل عضو: بياناته + سؤاله الفرعي + أدواته + الخريطة الزمنية.
+     عدد الصفحات = عدد أعضاء الفريق، والحد الأقصى ٥ لأن الأقسام خمسة. */
+  function officialTeamFrom(plan, form, cover) {
+    plan = plan || {};
+    form = form || {};
+    cover = cover || {};
+    var names = [cover.student, cover.student2, cover.student3, cover.student4, cover.student5]
+      .map(function (n) { return (n || '').trim(); }).filter(Boolean);
+    var res = plan.researches || [];
+    var saved = form.students || [];
+    var want = parseInt(form.teamCount, 10);
+    if (!want || want < 1) want = names.length || saved.length || 5;
+    if (want > 5) want = 5;
+    var out = [];
+    for (var i = 0; i < want; i++) {
+      var st = saved[i] || {};
+      var r = res[i] || {};
+      out.push({
+        index: i,
+        name: (st.name || '').trim() || names[i] || '',
+        role: st.role || (i === 0 ? 'قائد الفريق' : 'عضو فريق'),
+        group: (st.group || '').trim() || (form.group || '').trim(),
+        subQ: (st.subQ || '').trim() || r.question || '',
+        title: r.title || '',
+        tools: st.tools || [],
+        why: st.why || '',
+        sample: st.sample || '',
+        sources: st.sources || '',
+        challenges: st.challenges || '',
+        points: r.points || []
+      });
+    }
+    return out;
+  }
+
+  function officialTeam(plan) { return officialTeamFrom(plan, currentFollowData() || {}, officialCover()); }
+
+  /* مهام كل مرحلة: اللي اتكتب في الاستمارة، ولو فاضي ياخد من الخريطة الزمنية في الورقة. */
+  function officialStageTasks(form, plan) {
+    form = form || {};
+    var saved = Array.isArray(form.stageTasks) ? form.stageTasks : [];
+    var tl = (plan && plan.timeline) || [];
+    return STAGES.map(function (name, i) {
+      var v = String(saved[i] || '').trim();
+      if (!v && tl[i] && tl[i].tasks && tl[i].tasks.length) v = tl[i].tasks.join(' · ');
+      return v;
+    });
+  }
+
+  function officialStages(form, plan) {
+    form = form || {};
+    var tasks = officialStageTasks(form, plan);
+    var stg = Array.isArray(form.stages) ? form.stages : [];
+    return STAGES.map(function (name, i) {
+      var s = stg[i] || {};
+      return {
+        name: name,
+        tasks: tasks[i],
+        state: s.state || '',
+        start: fmtDateOut(s.start),
+        due: fmtDateOut(s.due)
+      };
+    });
+  }
+
+  /* الملحق بيتحط بس لو أداة من أدوات الفريق استبيان. */
+  function officialSurvey(form, plan) {
+    var tools = (plan && plan.methodology && plan.methodology.tools) || [];
+    var hit = tools.some(function (t) { return String(t).indexOf('استبيان') >= 0; });
+    if (hit) return true;
+    return ((form && form.students) || []).some(function (st) {
+      return (st.tools || []).indexOf('استبيان') >= 0;
+    });
+  }
+
+  /* توزيع المراجع على الأقسام الخمسة بالتساوي، بالترتيب. */
+  function officialSectionSources(items, i, n) {
+    items = items || [];
+    if (!items.length) return [];
+    var base = Math.floor(items.length / n), rem = items.length % n;
+    var start = i * base + Math.min(i, rem);
+    var size = base + (i < rem ? 1 : 0);
+    return items.slice(start, start + size);
+  }
+
+  function kvTableNode(rows, cls) {
+    var wrap = mk('div', 'pt-wrap');
+    var tbl = mk('table', 'pt pt-kv' + (cls ? ' ' + cls : ''));
+    var tb = document.createElement('tbody');
+    rows.forEach(function (r) {
+      var tr = document.createElement('tr');
+      var k = mk('td', 'kv-k');
+      k.appendChild(mk('b', null, r[0]));
+      tr.appendChild(k);
+      tr.appendChild(mk('td', 'kv-v', r[1] == null ? '' : String(r[1])));
+      tb.appendChild(tr);
+    });
+    tbl.appendChild(tb);
+    wrap.appendChild(tbl);
+    return wrap;
+  }
+
+  function officialFormNodes(plan) {
+    var f = currentFollowData() || {};
+    var cover = officialCover();
+    var team = officialTeam(plan);
+    var stages = officialStages(f, plan);
+    var srcAll = ((state.sources && state.sources.items) || []).slice().sort(function (a, b) {
+      return apaSortKey(a).localeCompare(apaSortKey(b), 'ar');
+    });
+    var withSurvey = officialSurvey(f, plan);
+    var withAi = aiFormEnabled();
+    var nodes = [];
+
+    /* ---- ١) بيانات المشروع والفريق ---- */
+    var sec1 = mk('div');
+    sec1.appendChild(kvTableNode([
+      ['عنوان المشروع', fillLine(f.title || plan.title)],
+      ['المادة', fillLine(f.subject || subjectLabel(plan.subjectKey))],
+      ['السؤال البحثي الرئيسي', fillLine(f.mainQ || plan.mainQuestion)],
+      ['اسم المجموعة', fillLine(f.group)],
+      ['اسم المعلم / المشرف', fillLine(f.supervisor || cover.supervisor)],
+      ['عدد أعضاء الفريق', arNum(team.length)],
+      ['المدرسة', fillLine(f.school || cover.school)],
+      ['الإدارة التعليمية', fillLine(f.edu || cover.edu)],
+      ['تاريخ بدء المشروع', fillLine(fmtDateOut(f.start))],
+      ['الموعد النهائي للتسليم', fillLine(fmtDateOut(f.due))]
+    ]));
+    var reasons = pad5(f.reasons).map(function (x) { return fillLine(x); });
+    var outcomes = pad5(f.outcomes).map(function (x) { return fillLine(x); });
+    var rBox = mk('div', 'pt-block');
+    rBox.appendChild(tableCaption(null, 'سبب اختيار المجموعة للسؤال البحثي'));
+    rBox.appendChild(paperTable(['م', 'السبب'], reasons.map(function (t, i) { return [arNum(i + 1), t]; }), 'pt-list'));
+    sec1.appendChild(rBox);
+    var oBox = mk('div', 'pt-block');
+    oBox.appendChild(tableCaption(null, 'صلة المشروع بالمقرر الدراسي ونواتج التعلم'));
+    oBox.appendChild(paperTable(['م', 'الربط بنواتج التعلم'], outcomes.map(function (t, i) { return [arNum(i + 1), t]; }), 'pt-list'));
+    sec1.appendChild(oBox);
+    var dBox = mk('div', 'pt-block');
+    dBox.appendChild(tableCaption(null, 'توزيع الأسئلة الفرعية على أعضاء الفريق'));
+    dBox.appendChild(paperTable(['م', 'اسم الطالب', 'الدور', 'السؤال الفرعي المسؤول عنه'], team.map(function (st, i) {
+      return [arNum(i + 1), fillLine(st.name), st.role, fillLine(st.subQ)];
+    }), 'pt-team'));
+    sec1.appendChild(dBox);
+    nodes.push(sectionNode('١', 'بيانات المشروع والفريق', sec1, 'استمارة الوزارة'));
+
+    /* ---- ٢) صفحة فردية لكل طالب ---- */
+    var head2 = mk('p', 'para', 'صفحة مستقلة لكل عضو: بياناته، سؤاله الفرعي، أدواته، وخريطته الزمنية على ست مراحل.');
+    nodes.push(sectionNode('٢', 'صفحات الطلاب وخطة كل طالب', head2, team.length + ' صفحات'));
+    team.forEach(function (st, i) {
+      var box = mk('div');
+      box.appendChild(kvTableNode([
+        ['اسم الطالب', fillLine(st.name)],
+        ['اسم المجموعة', fillLine(st.group)],
+        ['السؤال البحثي الرئيسي', fillLine(f.mainQ || plan.mainQuestion)]
+      ]));
+      box.appendChild(subBlock('المرحلة الأولى: التهيئة', kvTableNode([
+        ['السؤال الفرعي المسند إليه', fillLine(st.subQ)],
+        ['الأدوات التي يرغب في استخدامها', st.tools.length ? st.tools.join(' · ') : FILL_LINE],
+        ['مبررات اختيار الأدوات', fillLine(st.why)],
+        ['العينة أو الفترة الزمنية', fillLine(st.sample)],
+        ['المصادر الأولية المقترحة', fillLine(st.sources)],
+        ['التحديات المحتملة وطريقة التغلب عليها', fillLine(st.challenges)]
+      ])));
+      var tlBox = mk('div', 'pt-block');
+      tlBox.appendChild(tableCaption(null, 'الخريطة الزمنية للمشروع'));
+      tlBox.appendChild(paperTable(
+        ['المرحلة', 'المهام والأنشطة', 'حالة التنفيذ / ملاحظات', 'موعد البدء', 'موعد التسليم'],
+        stages.map(function (sg, si) {
+          return [arNum(si + 1) + '. ' + sg.name, fillLine(sg.tasks), sg.state || '', sg.start || '', sg.due || ''];
+        }), 'pt-stages'));
+      box.appendChild(tlBox);
+      var sec = sectionNode(null, 'صفحة الطالب ' + (ORDINALS[i] || arNum(i + 1)) + (st.name ? ': ' + st.name : ''), box, st.role);
+      sec.classList.add(i === 0 ? 'sec-first' : 'sec-break');
+      nodes.push(sec);
+    });
+
+    /* ---- ٣) الفهرس وتوزيع الأسئلة الفرعية ---- */
+    var idxRows = [
+      { n: '١', t: 'بيانات المشروع والفريق' },
+      { n: '٢', t: 'صفحات الطلاب وخطة كل طالب' },
+      { n: '٣', t: 'فهرس المحتويات وتوزيع الأسئلة الفرعية' },
+      { n: '٤', t: 'المقدمة وأهمية الموضوع وأهداف البحث' },
+      { n: '٥', t: 'أقسام البحث' }
+    ];
+    team.forEach(function (st, i) {
+      idxRows.push({ n: '', t: 'القسم ' + (ORDINALS[i] || arNum(i + 1)) + ': ' + fillLine(st.subQ) });
+    });
+    idxRows.push({ n: '٦', t: 'الخلاصة المشتركة: النتائج والتوصيات' });
+    idxRows.push({ n: '٧', t: 'المراجع والمصادر' });
+    if (withSurvey) idxRows.push({ n: '٨', t: 'ملحق: الاستبيان' });
+    var idxBox = mk('div', 'index-list');
+    idxRows.forEach(function (r) {
+      var row = mk('div', 'index-row');
+      row.appendChild(mk('b', null, r.n || '·'));
+      row.appendChild(mk('span', null, r.t));
+      row.appendChild(mk('i', null, ''));
+      idxBox.appendChild(row);
+    });
+    var sec3 = mk('div');
+    sec3.appendChild(subBlock('فهرس المحتويات', idxBox));
+    var dBox2 = mk('div', 'pt-block');
+    dBox2.appendChild(tableCaption(null, 'توزيع الأعضاء على الأسئلة الفرعية'));
+    dBox2.appendChild(paperTable(['م', 'اسم الطالب', 'السؤال الفرعي', 'القسم'], team.map(function (st, i) {
+      return [arNum(i + 1), fillLine(st.name), fillLine(st.subQ), 'القسم ' + (ORDINALS[i] || arNum(i + 1))];
+    }), 'pt-team'));
+    sec3.appendChild(dBox2);
+    nodes.push(sectionNode('٣', 'فهرس المحتويات وتوزيع الأسئلة الفرعية', sec3));
+
+    /* ---- ٤) المقدمة وأهمية الموضوع وأهداف البحث ---- */
+    var sec4 = mk('div');
+    var introParas = mk('div', 'para-list');
+    (plan.introduction || []).forEach(function (t) { introParas.appendChild(mk('p', 'para', aiRefText(t))); });
+    if (introParas.childNodes.length) sec4.appendChild(subBlock('المقدمة', introParas));
+    if ((plan.importance || []).length) sec4.appendChild(subBlock('أهمية الموضوع', listNode(plan.importance)));
+    if ((plan.objectives || []).length) sec4.appendChild(subBlock('أهداف البحث', listNode(plan.objectives)));
+    nodes.push(sectionNode('٤', 'المقدمة وأهمية الموضوع وأهداف البحث', sec4));
+
+    /* ---- ٥) أقسام البحث ---- */
+    var head5 = mk('p', 'para', 'كل قسم باسم السؤال الفرعي لصاحبه، وبينتهي بمصادر الجزء.');
+    nodes.push(sectionNode('٥', 'أقسام البحث', head5, team.length + ' أقسام'));
+    team.forEach(function (st, i) {
+      var box = mk('div');
+      box.appendChild(mk('p', 'mini-head', 'الطالب: ' + fillLine(st.name) + ' — ' + (st.role || '')));
+      var paras = mk('div', 'para-list');
+      if (st.points.length) {
+        st.points.forEach(function (p) { paras.appendChild(mk('p', 'para', aiRefText(p))); });
+      } else {
+        paras.appendChild(mk('p', 'para', FILL_LINE));
+      }
+      box.appendChild(paras);
+      var mine = officialSectionSources(srcAll, i, team.length);
+      var srcBox = mk('div', 'sec-src');
+      srcBox.appendChild(mk('p', 'mini-head', 'المصادر التي اعتمد عليها الطالب في هذا الجزء:'));
+      if (mine.length) {
+        mine.forEach(function (it, k) {
+          srcBox.appendChild(mk('p', 'para' + (isLatinText(apaEntry(it)) ? ' ltr' : ''), arNum(k + 1) + '. ' + apaEntry(it)));
+        });
+      } else {
+        srcBox.appendChild(mk('p', 'para', FILL_LINE));
+      }
+      box.appendChild(srcBox);
+      var sec = sectionNode(null, 'القسم ' + (ORDINALS[i] || arNum(i + 1)) + ': ' + fillLine(st.subQ), box, st.name || '');
+      sec.classList.add(i === 0 ? 'sec-first' : 'sec-break');
+      nodes.push(sec);
+    });
+
+    /* ---- ٦) الخلاصة المشتركة ---- */
+    var sec6 = mk('div');
+    if ((plan.results || []).length) sec6.appendChild(subBlock('النتائج', listNode(plan.results)));
+    if ((plan.recommendations || []).length) sec6.appendChild(subBlock('التوصيات', listNode(plan.recommendations)));
+    nodes.push(sectionNode('٦', 'الخلاصة المشتركة: النتائج والتوصيات', sec6));
+
+    /* ---- ٧) المراجع والمصادر ---- */
+    var refBox = mk('div');
+    if (srcAll.length) {
+      var list = mk('div', 'src-list');
+      srcAll.forEach(function (it, i) { list.appendChild(sourceRow(it, i)); });
+      refBox.appendChild(list);
+      refBox.appendChild(mk('p', 'pt-note', 'المراجع بأسلوب APA 7 ومرتّبة أبجديًا. راجعها وأضف اللي ناقص قبل التسليم.'));
+    } else {
+      refBox.appendChild(mk('p', 'para', 'لسه مفيش مصادر محفوظة مع الخطة دي. جرّب «خطة تانية» عشان تتجمع المصادر، أو اكتب مراجعك بنفسك.'));
+    }
+    nodes.push(sectionNode('٧', 'المراجع والمصادر', refBox, srcAll.length ? srcAll.length + ' مرجع' : ''));
+
+    /* ---- ٨) ملحق الاستبيان ---- */
+    if (withSurvey) {
+      var sec8 = mk('div');
+      sec8.appendChild(mk('p', 'para', 'أداة جمع البيانات المستخدمة في البحث: استبيان. العبارات بتتكتب هنا بالصيغة اللي اتوزّعت على المشاركين.'));
+      var surveyRows = team.map(function (st, i) {
+        return [arNum(i + 1), fillLine(st.subQ), '', ''];
+      });
+      var sBox = mk('div', 'pt-block');
+      sBox.appendChild(tableCaption(null, 'محاور الاستبيان'));
+      sBox.appendChild(paperTable(['م', 'محور الاستبيان (السؤال الفرعي)', 'عبارات الاستبيان', 'عدد العبارات'], surveyRows, 'pt-survey'));
+      sec8.appendChild(sBox);
+      nodes.push(sectionNode('٨', 'ملحق: الاستبيان', sec8));
+    }
+
+    /* ---- ملحق الإفصاح (لو الخيار مفتوح في الإعدادات) ---- */
+    if (withAi) {
+      var aiNum = withSurvey ? '٩' : '٨';
+      var sec9 = mk('div');
+      sec9.appendChild(tableCaption(null, 'بيان الإفصاح عن استخدام الأدوات الرقمية والذكاء الاصطناعي'));
+      var rows = aiRowsRef();
+      sec9.appendChild(paperTable(AI_COLS.map(function (c) { return c.h; }), rows.map(function (r) {
+        return AI_COLS.map(function (c) { return r[c.k] || ''; });
+      }), 'pt-ai'));
+      nodes.push(sectionNode(aiNum, 'ملحق: استمارة الإفصاح عن استخدام أدوات الذكاء الاصطناعي', sec9));
+    }
+
+    return nodes;
   }
 
   function indexNode(plan) {
@@ -1357,20 +1731,27 @@
     var secTime = sectionNode(6, 'الخريطة الزمنية', timelineNode(plan), plan.timeline.length + ' مراحل');
     [secQ, secIdx, secRes, secIntro, secSrc, secTime].forEach(function (n) { el.sheetBody.appendChild(n); });
 
-    /* ============ تبويب «البحث» ============ */
-    var rFront = sectionNode(null, 'الفهرس', frontMatterNode());
-    var r1 = sectionNode(1, PAPER_TOC[0], abstractNode(plan), 'Abstract');
-    var r2 = sectionNode(2, PAPER_TOC[1], introNode(plan));
-    var r3 = sectionNode(3, PAPER_TOC[2], questionsNode(plan));
-    var r4 = sectionNode(4, PAPER_TOC[3], theoryNode(plan), plan.researches.length + ' محاور');
-    var r5 = sectionNode(5, PAPER_TOC[4], methodNode(plan));
-    var r6 = sectionNode(6, PAPER_TOC[5], resultsNode(plan));
-    var r7 = sectionNode(7, PAPER_TOC[6], listNode(plan.discussion));
-    var r8 = sectionNode(8, PAPER_TOC[7], conclusionNode(plan));
-    var r9 = sectionNode(9, PAPER_TOC[8], sourcesBoxR, 'APA 7');
-    var r10 = sectionNode(10, PAPER_TOC[9], disclosureNode(), 'جدول ٣');
-    r10.classList.add('sec-ai');
-    var researchNodes = [rFront, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10];
+    /* ============ تبويب «البحث» أو «الاستمارة» ============ */
+    var researchNodes;
+    if (officialMode()) {
+      researchNodes = officialFormNodes(plan);
+      syncShapeLabels(true);
+    } else {
+      var rFront = sectionNode(null, 'الفهرس', frontMatterNode());
+      var r1 = sectionNode(1, PAPER_TOC[0], abstractNode(plan), 'Abstract');
+      var r2 = sectionNode(2, PAPER_TOC[1], introNode(plan));
+      var r3 = sectionNode(3, PAPER_TOC[2], questionsNode(plan));
+      var r4 = sectionNode(4, PAPER_TOC[3], theoryNode(plan), plan.researches.length + ' محاور');
+      var r5 = sectionNode(5, PAPER_TOC[4], methodNode(plan));
+      var r6 = sectionNode(6, PAPER_TOC[5], resultsNode(plan));
+      var r7 = sectionNode(7, PAPER_TOC[6], listNode(plan.discussion));
+      var r8 = sectionNode(8, PAPER_TOC[7], conclusionNode(plan));
+      var r9 = sectionNode(9, PAPER_TOC[8], sourcesBoxR, 'APA 7');
+      var r10 = sectionNode(10, PAPER_TOC[9], disclosureNode(), 'جدول ٣');
+      r10.classList.add('sec-ai');
+      researchNodes = [rFront, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10];
+      syncShapeLabels(false);
+    }
     researchNodes.forEach(function (n) { el.researchBody.appendChild(n); });
     researchNodes.forEach(function (n) { n.classList.add('on'); });
     if (el.tabResearch) el.tabResearch.hidden = false;
@@ -1407,6 +1788,8 @@
         setStep('sources', 'done');
       }
       state.sources = res;
+      /* ورقة الاستمارة بتبني المراجع جوا الأقسام، فلما المصادر توصل بتتحدث. */
+      if (officialMode()) refreshOfficialSheet();
       return res;
     }).catch(function () {
       if (!preloaded) renderBothSources({ status: 'error', note: 'حصلت مشكلة وأنا بجيب المصادر. الخطة زي ما هي.' });
@@ -1816,7 +2199,7 @@
 
     var body = '';
     var subjLabel = subjectLabel(plan.subjectKey);
-    var docKind = model.docKind === 'research' ? 'research' : (model.docKind === 'plan' ? 'plan' : 'research');
+    var docKind = model.docKind === 'official' ? 'official' : (model.docKind === 'plan' ? 'plan' : 'research');
 
     /* ---- ملف فردي لطالب واحد ---- */
     if (model.solo) {
@@ -1867,6 +2250,283 @@
         doc: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
           '<w:document xmlns:w="' + NS_W + '" xmlns:r="' + NS_R + '"><w:body>' + body + soloSect + '</w:body></w:document>',
         links: []
+      };
+    }
+
+    /* ================= استمارة المشروع البحثي (البكالوريا المصرية) =================
+       نفس ترتيب الاستمارة الوزارية: غلاف، بيانات المشروع والفريق، صفحة لكل طالب،
+       فهرس وتوزيع الأسئلة الفرعية، مقدمة وأهمية وأهداف، خمسة أقسام كل واحد بسؤال
+       صاحبه وبمصادره، خلاصة مشتركة، مراجع، وملحق الاستبيان لو الأداة استبيان. */
+    if (docKind === 'official') {
+      var of = model.form || {};
+      var team = officialTeamFrom(plan, of, cover);
+      var oStages = officialStages(of, plan);
+      var withSurvey = officialSurvey(of, plan);
+      var withAi = aiFormEnabled();
+      var oSubj = of.subject || subjLabel;
+      var oNames = team.map(function (s) { return s.name; }).filter(function (n) { return !!n; });
+      var srcAll = ((model.sources && model.sources.items) || []).slice().sort(function (a, b) {
+        return apaSortKey(a).localeCompare(apaSortKey(b), 'ar');
+      });
+
+      function oH(num, title, brk) {
+        return para(num + '.  ' + title, {
+          size: 32, bold: true, after: 160, before: brk ? 0 : 260,
+          pageBreakBefore: !!brk, keepNext: true, color: '7A2E22'
+        });
+      }
+      function oSub(t) {
+        return para(t, { size: 26, bold: true, before: 160, after: 90, keepNext: true, color: '33302B' });
+      }
+      function oKv(rows, size) {
+        return table(rows.map(function (r) {
+          return [{ text: r[0], bold: true, shade: true, align: 'both', size: size }, { text: r[1] == null ? '' : String(r[1]), size: size }];
+        }), [32, 68]);
+      }
+      function oCenter(text, o) {
+        o = o || {};
+        return para(text, {
+          size: o.size || 28, bold: o.bold, align: 'center',
+          after: o.after == null ? 90 : o.after, line: o.line || 300, color: o.color, raw: o.raw
+        });
+      }
+
+      /* ---- الغلاف ---- */
+      body += oCenter('وزارة التربية والتعليم والتعليم الفني', { size: 24, bold: true, after: 60 });
+      body += oCenter('نظام البكالوريا المصرية', { size: 30, bold: true, after: 40 });
+      body += oCenter(OFFICIAL_LINE, { size: 24, color: '444444', after: 40, raw: true });
+      body += oCenter('النشاط التعليمي: «المشروع البحثي»', { size: 24, color: '444444', after: 40 });
+      body += para('', { rule: true, after: 440 });
+      body += oCenter('عنوان المشروع', { size: 22, color: '6B6459', after: 80 });
+      body += para(plan.title || FILL_LINE, { size: 44, bold: true, align: 'center', after: 300, line: 340 });
+      body += oCenter('المادة: ' + fillLine(oSubj), { after: 110 });
+      if (oNames.length) {
+        body += oCenter('أسماء الطلاب', { bold: true, after: 50 });
+        oNames.forEach(function (n, i) {
+          body += oCenter(arNum(i + 1) + '. ' + n + (i === 0 ? ' (قائد الفريق)' : ''), { bold: true, after: 40 });
+        });
+        body += para('', { after: 120 });
+      } else {
+        body += oCenter('أسماء الطلاب: ' + FILL_LINE, { after: 140 });
+      }
+      body += oCenter('إشراف: ' + fillLine(of.supervisor || cover.supervisor), { after: 100 });
+      var oSchool = String(of.school || cover.school || '').trim();
+      var oEdu = String(of.edu || cover.edu || '').trim();
+      var oSchoolLine = (oSchool && oEdu) ? (oSchool + ' — ' + oEdu) : (oSchool || oEdu || FILL_LINE);
+      body += oCenter('المدرسة والإدارة التعليمية: ' + oSchoolLine, { after: 100 });
+      body += oCenter('العام الدراسي: ' + ltrRun(fillLine(cover.year)), { after: 100 });
+
+      /* ---- ١) بيانات المشروع والفريق ---- */
+      body += oH('١', 'بيانات المشروع والفريق', true);
+      body += oKv([
+        ['عنوان المشروع', fillLine(of.title || plan.title)],
+        ['المادة', fillLine(oSubj)],
+        ['السؤال البحثي الرئيسي', fillLine(of.mainQ || plan.mainQuestion)],
+        ['اسم المجموعة', fillLine(of.group)],
+        ['اسم المعلم / المشرف', fillLine(of.supervisor || cover.supervisor)],
+        ['عدد أعضاء الفريق', arNum(team.length)],
+        ['المدرسة', fillLine(of.school || cover.school)],
+        ['الإدارة التعليمية', fillLine(of.edu || cover.edu)],
+        ['تاريخ بدء المشروع', fillLine(fmtDateOut(of.start))],
+        ['الموعد النهائي للتسليم', fillLine(fmtDateOut(of.due))]
+      ]);
+
+      body += oSub('سبب اختيار المجموعة للسؤال البحثي');
+      body += table(pad5(of.reasons).map(function (t, i) {
+        return [{ text: arNum(i + 1) + '.', bold: true, align: 'center' }, { text: fillLine(t) }];
+      }), [8, 92]);
+
+      body += oSub('صلة المشروع بالمقرر الدراسي ونواتج التعلم');
+      body += table(pad5(of.outcomes).map(function (t, i) {
+        return [{ text: arNum(i + 1) + '.', bold: true, align: 'center' }, { text: fillLine(t) }];
+      }), [8, 92]);
+
+      body += oSub('توزيع الأسئلة الفرعية على أعضاء الفريق');
+      body += table([[
+        { text: 'م', bold: true, shade: true, align: 'center' },
+        { text: 'اسم الطالب', bold: true, shade: true, align: 'center' },
+        { text: 'الدور', bold: true, shade: true, align: 'center' },
+        { text: 'السؤال الفرعي المسؤول عنه', bold: true, shade: true, align: 'center' }
+      ]].concat(team.map(function (st, i) {
+        return [
+          { text: arNum(i + 1), align: 'center' },
+          { text: fillLine(st.name), bold: true },
+          { text: st.role || '' },
+          { text: fillLine(st.subQ) }
+        ];
+      })), [8, 26, 16, 50]);
+
+      /* ---- ٢) صفحة فردية لكل طالب ---- */
+      body += oH('٢', 'صفحات الطلاب وخطة كل طالب', true);
+      body += para('صفحة مستقلة لكل عضو: بياناته، سؤاله الفرعي، أدواته، وخريطته الزمنية على ست مراحل.',
+        { size: 24, color: '555555', after: 140 });
+      team.forEach(function (st, i) {
+        body += para('صفحة الطالب ' + (ORDINALS[i] || arNum(i + 1)) + (st.name ? ': ' + st.name : ''), {
+          size: 30, bold: true, pageBreakBefore: i > 0, after: 140, keepNext: true
+        });
+        body += oKv([
+          ['اسم الطالب', fillLine(st.name)],
+          ['اسم المجموعة', fillLine(st.group)],
+          ['السؤال البحثي الرئيسي', fillLine(of.mainQ || plan.mainQuestion)]
+        ], 20);
+        body += oSub('المرحلة الأولى: التهيئة');
+        body += oKv([
+          ['السؤال الفرعي المسند إليه', fillLine(st.subQ)],
+          ['الأدوات التي يرغب في استخدامها', st.tools.length ? st.tools.join(' · ') : FILL_LINE],
+          ['مبررات اختيار الأدوات', fillLine(st.why)],
+          ['العينة أو الفترة الزمنية', fillLine(st.sample)],
+          ['المصادر الأولية المقترحة', fillLine(st.sources)],
+          ['التحديات المحتملة وطريقة التغلب عليها', fillLine(st.challenges)]
+        ], 20);
+        body += oSub('الخريطة الزمنية للمشروع');
+        body += table([[
+          { text: 'المرحلة', bold: true, shade: true, align: 'center', size: 20 },
+          { text: 'المهام والأنشطة', bold: true, shade: true, align: 'center', size: 20 },
+          { text: 'حالة التنفيذ / ملاحظات', bold: true, shade: true, align: 'center', size: 20 },
+          { text: 'موعد البدء', bold: true, shade: true, align: 'center', size: 20 },
+          { text: 'موعد التسليم', bold: true, shade: true, align: 'center', size: 20 }
+        ]].concat(oStages.map(function (sg, si) {
+          return [
+            { text: arNum(si + 1) + '. ' + sg.name, size: 20 },
+            { text: fillLine(sg.tasks), size: 20 },
+            { text: sg.state || '', size: 20 },
+            { text: sg.start || '', align: 'center', size: 20 },
+            { text: sg.due || '', align: 'center', size: 20 }
+          ];
+        })), [18, 32, 18, 16, 16]);
+      });
+
+      /* ---- ٣) الفهرس وتوزيع الأسئلة الفرعية ---- */
+      body += oH('٣', 'فهرس المحتويات وتوزيع الأسئلة الفرعية', true);
+      var oIdx = [
+        { n: '١', t: 'بيانات المشروع والفريق' },
+        { n: '٢', t: 'صفحات الطلاب وخطة كل طالب' },
+        { n: '٣', t: 'فهرس المحتويات وتوزيع الأسئلة الفرعية' },
+        { n: '٤', t: 'المقدمة وأهمية الموضوع وأهداف البحث' },
+        { n: '٥', t: 'أقسام البحث' }
+      ];
+      team.forEach(function (st, i) {
+        oIdx.push({ n: '', t: 'القسم ' + (ORDINALS[i] || arNum(i + 1)) + ': ' + fillLine(st.subQ) });
+      });
+      oIdx.push({ n: '٦', t: 'الخلاصة المشتركة: النتائج والتوصيات' });
+      oIdx.push({ n: '٧', t: 'المراجع والمصادر' });
+      if (withSurvey) oIdx.push({ n: '٨', t: 'ملحق: الاستبيان' });
+      oIdx.forEach(function (r) {
+        body += para((r.n ? r.n + '.  ' : '        ') + r.t, { size: 26, after: 90, line: 320 });
+      });
+      body += oSub('توزيع الأعضاء على الأسئلة الفرعية');
+      body += table([[
+        { text: 'م', bold: true, shade: true, align: 'center' },
+        { text: 'اسم الطالب', bold: true, shade: true, align: 'center' },
+        { text: 'السؤال الفرعي', bold: true, shade: true, align: 'center' },
+        { text: 'القسم', bold: true, shade: true, align: 'center' }
+      ]].concat(team.map(function (st, i) {
+        return [
+          { text: arNum(i + 1), align: 'center' },
+          { text: fillLine(st.name), bold: true },
+          { text: fillLine(st.subQ) },
+          { text: 'القسم ' + (ORDINALS[i] || arNum(i + 1)), align: 'center' }
+        ];
+      })), [8, 30, 44, 18]);
+
+      /* ---- ٤) المقدمة وأهمية الموضوع وأهداف البحث ---- */
+      body += oH('٤', 'المقدمة وأهمية الموضوع وأهداف البحث', true);
+      body += oSub('المقدمة');
+      (plan.introduction || []).forEach(function (t) { body += pBody(t); });
+      if ((plan.importance || []).length) { body += oSub('أهمية الموضوع'); body += pList(plan.importance); }
+      if ((plan.objectives || []).length) { body += oSub('أهداف البحث'); body += pList(plan.objectives); }
+
+      /* ---- ٥) أقسام البحث ---- */
+      body += oH('٥', 'أقسام البحث', true);
+      team.forEach(function (st, i) {
+        body += para('القسم ' + (ORDINALS[i] || arNum(i + 1)) + ': ' + fillLine(st.subQ), {
+          size: 30, bold: true, pageBreakBefore: i > 0, after: 80, keepNext: true
+        });
+        body += para('الطالب: ' + fillLine(st.name) + (st.role ? ' — ' + st.role : ''),
+          { size: 24, color: '555555', after: 140 });
+        var pts = st.points.length ? st.points : [FILL_LINE];
+        pts.forEach(function (p) { body += pBody(p); });
+        body += para('المصادر التي اعتمد عليها الطالب في هذا الجزء:', { size: 26, bold: true, before: 180, after: 80, keepNext: true });
+        var mine = officialSectionSources(srcAll, i, team.length);
+        if (!mine.length) {
+          body += para(FILL_LINE, { size: 26, after: 120 });
+        } else {
+          mine.forEach(function (it, k) {
+            var ent = apaEntry(it);
+            var lat = isLatinText(ent);
+            body += para(arNum(k + 1) + '.  ' + (lat ? '\u202A' + ent + '\u202C' : ent),
+              { size: 24, after: 30, line: 300, raw: lat });
+            body += linkPara(it.url, it.url, { size: 20, after: 90 });
+          });
+        }
+      });
+
+      /* ---- ٦) الخلاصة المشتركة ---- */
+      body += oH('٦', 'الخلاصة المشتركة: النتائج والتوصيات', true);
+      if ((plan.results || []).length) { body += oSub('النتائج'); body += pList(plan.results); }
+      if ((plan.recommendations || []).length) { body += oSub('التوصيات'); body += pList(plan.recommendations); }
+
+      /* ---- ٧) المراجع والمصادر ---- */
+      body += oH('٧', 'المراجع والمصادر', true);
+      if (!srcAll.length) {
+        body += para('لسه مفيش مصادر محفوظة مع الخطة دي. جرّب «خطة تانية» عشان تتجمع المصادر، أو اكتب مراجعك بنفسك.', { size: 26, color: '777777' });
+      } else {
+        srcAll.forEach(function (r, i) {
+          var ent = apaEntry(r);
+          var lat = isLatinText(ent);
+          body += para(arNum(i + 1) + '.  ' + (lat ? '\u202A' + ent + '\u202C' : ent), { size: 26, after: 30, line: 320, raw: lat });
+          body += linkPara(r.url, r.url, { size: 20, after: 130 });
+        });
+        body += para('المراجع بأسلوب APA 7 ومرتّبة أبجديًا. راجعها وأضف اللي ناقص قبل التسليم.', { size: 22, color: '777777', after: 120 });
+      }
+
+      /* ---- ٨) ملحق الاستبيان ---- */
+      if (withSurvey) {
+        body += oH('٨', 'ملحق: الاستبيان', true);
+        body += para('أداة جمع البيانات المستخدمة في البحث: استبيان. العبارات بتتكتب هنا بالصيغة اللي اتوزّعت على المشاركين.',
+          { size: 26, after: 140 });
+        body += table([[
+          { text: 'م', bold: true, shade: true, align: 'center' },
+          { text: 'محور الاستبيان (السؤال الفرعي)', bold: true, shade: true, align: 'center' },
+          { text: 'عبارات الاستبيان', bold: true, shade: true, align: 'center' },
+          { text: 'عدد العبارات', bold: true, shade: true, align: 'center' }
+        ]].concat(team.map(function (st, i) {
+          return [
+            { text: arNum(i + 1), align: 'center' },
+            { text: fillLine(st.subQ) },
+            { text: '' },
+            { text: '', align: 'center' }
+          ];
+        })), [7, 38, 37, 18]);
+      }
+
+      /* ---- ملحق الإفصاح (لو الخيار مفتوح في الإعدادات) ---- */
+      if (withAi) {
+        var aiNum = withSurvey ? '٩' : '٨';
+        body += oH(aiNum, 'ملحق: استمارة الإفصاح عن استخدام أدوات الذكاء الاصطناعي', true);
+        body += para('بيان الإفصاح عن استخدام الأدوات الرقمية والذكاء الاصطناعي', { size: 26, bold: true, after: 100, keepNext: true, color: '33302B' });
+        var oAiRows = normalizeAiRows((of.aiRows && of.aiRows.length) ? of.aiRows : defaultAiRows());
+        body += table([[
+          { text: 'الأداة / الخدمة', bold: true, shade: true, align: 'center' },
+          { text: 'الغرض من الاستخدام', bold: true, shade: true, align: 'center' },
+          { text: 'المرحلة', bold: true, shade: true, align: 'center' },
+          { text: 'كيف تحقّق الفريق من المحتوى', bold: true, shade: true, align: 'center' }
+        ]].concat(oAiRows.map(function (r) {
+          return [{ text: r.tool }, { text: r.purpose }, { text: r.stage }, { text: r.check }];
+        })), [24, 28, 16, 32]);
+        body += para('الصف الأول بيتولّد تلقائيًا لأن مِحبرة اتستخدمت في التخطيط والصياغة. عدّل الصفوف أو ضيف الأدوات اللي فريقك استخدمها فعلاً قبل التسليم.',
+          { size: 22, color: '777777', after: 140 });
+      }
+
+      var officialSect = '<w:sectPr><w:footerReference w:type="default" r:id="rIdFooter"/>' +
+        '<w:pgSz w:w="11906" w:h="16838"/>' +
+        '<w:pgMar w:top="1418" w:right="1418" w:bottom="1418" w:left="1418" w:header="708" w:footer="708" w:gutter="0"/>' +
+        (EN ? '' : '<w:bidi/>') + '<w:docGrid w:linePitch="360"/></w:sectPr>';
+
+      return {
+        doc: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+          '<w:document xmlns:w="' + NS_W + '" xmlns:r="' + NS_R + '"><w:body>' + body + officialSect + '</w:body></w:document>',
+        links: links
       };
     }
 
@@ -1927,7 +2587,7 @@
       if (plan.grade) body += para(gradeLabel + ': ' + plan.grade, { size: 28, align: 'center', after: 90, line: 300 });
       body += para('المادة: ' + subjLabel, { size: 28, align: 'center', after: 90, line: 300 });
       body += para('تحت إشراف: ' + cover.supervisor, { size: 28, align: 'center', after: 90, line: 300 });
-      body += para('العام الدراسي: ' + cover.year, { size: 28, align: 'center', after: 90, line: 300 });
+      body += para('العام الدراسي: ' + ltrRun(cover.year), { size: 28, align: 'center', after: 90, line: 300 });
       body += coverDue();
     } else if (style === 'university') {
       body += instPara({ size: 40, bold: true, align: 'center', after: 60, line: 300 });
@@ -1941,7 +2601,7 @@
       body += para('المادة: ' + subjLabel, { size: 27, align: 'center', after: 90, line: 300 });
       body += para('تحت إشراف: ' + cover.supervisor, { size: 27, align: 'center', after: 90, line: 300 });
       body += para('', { after: 520 });
-      body += para('العام الجامعي: ' + cover.year, { size: 27, align: 'center', after: 90, line: 300 });
+      body += para('العام الجامعي: ' + ltrRun(cover.year), { size: 27, align: 'center', after: 90, line: 300 });
       body += coverDue();
     } else if (style === 'azhar') {
       body += para('الأزهر الشريف', { size: 30, bold: true, align: 'center', after: 50, line: 280 });
@@ -1955,7 +2615,7 @@
       body += coverStudy();
       body += para('المادة: ' + subjLabel, { size: 27, align: 'center', after: 90, line: 300 });
       body += para('تحت إشراف: ' + cover.supervisor, { size: 27, align: 'center', after: 90, line: 300 });
-      body += para('العام الدراسي: ' + cover.year, { size: 27, align: 'center', after: 90, line: 300 });
+      body += para('العام الدراسي: ' + ltrRun(cover.year), { size: 27, align: 'center', after: 90, line: 300 });
       body += coverDue();
     } else {
       if (inst) body += para(inst, { size: 36, bold: true, align: 'center', after: 560, line: 300 });
@@ -1965,7 +2625,7 @@
       if (rank.degree) body += para(rank.degree, { size: 24, align: 'center', after: 110, color: '6B6459', line: 280 });
       body += para('المادة: ' + subjLabel, { size: 27, align: 'center', after: 90, line: 300 });
       body += para('تحت إشراف: ' + cover.supervisor, { size: 27, align: 'center', after: 90, line: 300 });
-      body += para('العام الدراسي: ' + cover.year, { size: 27, align: 'center', after: 90, line: 300 });
+      body += para('العام الدراسي: ' + ltrRun(cover.year), { size: 27, align: 'center', after: 90, line: 300 });
     }
 
     /* فصل صفحة اختياري: الأقسام الرئيسية بتتدفق ورا بعضها، والفصل بس للغلاف والفهارس وأول قسم. */
@@ -2417,18 +3077,21 @@
   function exportWord(kind) {
     kind = kind === 'research' ? 'research' : 'plan';
     if (!state.plan) { toast('ابني خطة الأول.', true); return; }
+    var official = kind === 'research' && officialMode();
     if (kind === 'research' && (!state.sources || !(state.sources.items || []).length)) {
       toast('المراجع لسه بتتجمع. استنى ثانية وجرّب تاني لو عايزها في ملف البحث.');
     }
     try {
-      var model = { plan: ensurePlanShape(state.plan), cover: coverData(), sources: state.sources, form: null, docKind: kind, lang: (el.lang && el.lang.value) || 'ar' };
+      var model = { plan: ensurePlanShape(state.plan), cover: coverData(), sources: state.sources, form: null, docKind: official ? 'official' : kind, lang: (el.lang && el.lang.value) || 'ar' };
       try { model.form = readFollow(); } catch (e) { model.form = state.follow || null; }
       var blob = buildDocxBlob(model);
-      var label = kind === 'research' ? 'بحث' : 'خطة';
+      var label = official ? 'استمارة' : (kind === 'research' ? 'بحث' : 'خطة');
       downloadBlob(blob, 'مِحبرة - ' + label + ' - ' + safeFileName(state.plan.title) + '.docx');
-      toast(kind === 'research'
-        ? 'ملف البحث بينزل — فيه الهيكل الكامل والجداول والاستمارة في الآخر.'
-        : 'ملف الخطة بينزل — السؤال والأبحاث الخمسة والمصادر والخريطة الزمنية.');
+      toast(official
+        ? 'ملف الاستمارة بينزل — غلاف، بيانات الفريق، صفحة لكل طالب، والأقسام الخمسة.'
+        : (kind === 'research'
+          ? 'ملف البحث بينزل — فيه الهيكل الكامل والجداول والاستمارة في الآخر.'
+          : 'ملف الخطة بينزل — السؤال والأبحاث الخمسة والمصادر والخريطة الزمنية.'));
     } catch (e) {
       if (window.console) console.error('mihbara docx', e);
       toast('مقدرتش أعمل ملف الـWord. جرّب تاني.', true);
@@ -2902,9 +3565,9 @@
     var nat = [];
     for (var c = 0; c < cols; c++) {
       var best = 40;
-      var all = [spec.head].concat(spec.rows);
+      var all = (spec.head ? [spec.head] : []).concat(spec.rows);
       for (var r = 0; r < all.length; r++) {
-        var cell = all[r][c];
+        var cell = all[r] && all[r][c];
         if (!cell) continue;
         var w0 = lineWidth(tokensOf(cell.runs, cell.head ? PFS.cellH : st)) + pad * 2;
         if (w0 > best) best = w0;
@@ -2992,6 +3655,14 @@
     var headH = headLines ? rowH(headLines, true) : 0;
     var firstH = spec.rows.length ? rowH(rowCells(spec.rows[0], false), false) : 0;
     var capH = caption ? PFS.small.lh + 16 : 0;
+
+    /* جدول طلب إنه يفضل كامل (spec.keep): لو مش هيدخل في المساحة الفاضلة،
+       وبيدخل في صفحة جديدة لوحده، ينزل لصفحة جديدة بدل ما يتقطع نصين. */
+    if (spec.keep) {
+      var allH = capH + headH;
+      for (var q = 0; q < spec.rows.length; q++) allH += rowH(rowCells(spec.rows[q], false), false);
+      if (allH < (this.bottom - this.m - 20) && this.room() < allH + 12) this.newPage();
+    }
 
     this.need(capH + headH + Math.min(firstH, 120) + 12);
     if (caption) {
@@ -3199,7 +3870,7 @@
     }
     bot.push({ runs: [{ t: 'المادة: ' + subj }], st: PFS.coverS });
     if (cover.supervisor) bot.push({ runs: [{ t: 'تحت إشراف: ' + cover.supervisor }], st: PFS.coverS });
-    if (cover.year) bot.push({ runs: [{ t: (style === 'university' ? 'العام الجامعي: ' : 'العام الدراسي: ') + cover.year }], st: PFS.coverS });
+    if (cover.year) bot.push({ runs: [{ t: (style === 'university' ? 'العام الجامعي: ' : 'العام الدراسي: ') + ltrRun(cover.year) }], st: PFS.coverS });
     if (due) bot.push({ runs: [{ t: 'تاريخ التسليم: ' + due }], st: PFS.coverS });
 
     var topH = flow(topItems, 0, true);
@@ -3211,6 +3882,89 @@
     var yMid = 92 + topH + free * 0.40;
     flow(midItems, yMid, false);
     var yBot = yMid + midH + free * 0.60;
+    flow(bot, Math.max(yBot, doc.h - 104 - botH), false);
+  }
+
+  /* ---- غلاف الاستمارة الوزارية ---- */
+  function drawOfficialCover(doc, plan) {
+    var cover = officialCover();
+    var form = {};
+    try { form = currentFollowData() || {}; } catch (e) { form = {}; }
+    var team = officialTeamFrom(plan, form, cover);
+    var names = team.map(function (s) { return s.name; }).filter(Boolean);
+    var subj = form.subject || subjectLabel(plan.subjectKey);
+    var cx = doc.w / 2;
+    var W = doc.cw - 24;
+
+    function flow(items, startY, dry) {
+      var y = startY;
+      items.forEach(function (it) {
+        if (it.gap) { y += it.gap; return; }
+        if (it.rule) {
+          if (!dry) {
+            var ry = y + 10;
+            doc.add(function (ctx) {
+              ctx.fillStyle = '#1a1a1a';
+              ctx.fillRect(doc.m + 60, ry, doc.cw - 120, 1.4);
+            });
+          }
+          y += 26;
+          return;
+        }
+        var lines = wrap(it.runs, it.st, it.w || W);
+        lines.forEach(function (ln) {
+          if (!dry) {
+            var fm = fmOf(it.st.f);
+            let base = y + (it.st.lh - (fm.asc + fm.desc)) / 2 + fm.asc;
+            doc.add(function (ctx) { drawLine(ctx, ln, cx, base, 'rtl', 'center', it.color || it.st.c); });
+          }
+          y += it.st.lh;
+        });
+        if (it.after) y += it.after;
+      });
+      return y;
+    }
+
+    var topItems = [
+      { runs: [{ t: 'وزارة التربية والتعليم والتعليم الفني' }], st: PFS.coverM },
+      { runs: [{ t: 'نظام البكالوريا المصرية' }], st: PFS.coverI },
+      { runs: [{ t: OFFICIAL_LINE }], st: PFS.coverS },
+      { runs: [{ t: 'النشاط التعليمي: «المشروع البحثي»' }], st: PFS.coverS, after: 4 },
+      { rule: true }
+    ];
+
+    var midItems = [
+      { runs: [{ t: 'عنوان المشروع' }], st: PFS.coverM, after: 2 },
+      { runs: [{ t: plan.title || FILL_LINE }], st: PFS.coverT, after: 12 },
+      { runs: [{ t: 'المادة: ' + fillLine(subj) }], st: PFS.coverS }
+    ];
+
+    var bot = [];
+    if (names.length) {
+      bot.push({ runs: [{ t: 'أسماء الطلاب:' }], st: PFS.coverH, after: 2 });
+      names.forEach(function (n, i) {
+        bot.push({ runs: [{ t: arNum(i + 1) + '. ' + n + (i === 0 ? ' (قائد الفريق)' : '') }], st: PFS.coverH });
+      });
+      bot.push({ gap: 4 });
+    } else {
+      bot.push({ runs: [{ t: 'أسماء الطلاب: ' + FILL_LINE }], st: PFS.coverH, after: 4 });
+    }
+    bot.push({ runs: [{ t: 'إشراف: ' + fillLine(form.supervisor || cover.supervisor) }], st: PFS.coverS });
+    var oSchool = String(form.school || cover.school || '').trim();
+    var oEdu = String(form.edu || cover.edu || '').trim();
+    var schoolLine = (oSchool && oEdu) ? (oSchool + ' — ' + oEdu) : (oSchool || oEdu || FILL_LINE);
+    bot.push({ runs: [{ t: 'المدرسة والإدارة التعليمية: ' + schoolLine }], st: PFS.coverS });
+    bot.push({ runs: [{ t: 'العام الدراسي: ' + ltrRun(fillLine(cover.year)) }], st: PFS.coverS });
+
+    var topH = flow(topItems, 0, true);
+    var midH = flow(midItems, 0, true);
+    var botH = flow(bot, 0, true);
+    var free = (doc.h - 104 - 92) - (topH + midH + botH);
+    if (!(free > 40)) free = 40;
+    flow(topItems, 92, false);
+    var yMid = 92 + topH + free * 0.34;
+    flow(midItems, yMid, false);
+    var yBot = yMid + midH + free * 0.66;
     flow(bot, Math.max(yBot, doc.h - 104 - botH), false);
   }
 
@@ -3238,7 +3992,7 @@
     function fix(r) { while (r.length < cols) r.push({ runs: [] }); return r.slice(0, cols); }
     if (head) fix(head);
     rows = rows.map(fix);
-    return { t: 'table', spec: { head: head, rows: rows, cols: cols, dir: 'rtl' } };
+    return { t: 'table', spec: { head: head, rows: rows, cols: cols, dir: 'rtl', keep: hasCls(tbl, 'pt-stages') } };
   }
 
   function srcBlock(el) {
@@ -3397,6 +4151,7 @@
       var sec = root.children[i];
       if (isHidden(sec) || !hasCls(sec, 'sec')) continue;
       var head = sec.querySelector('.sec-head');
+      if (hasCls(sec, 'sec-break') && out.length) out.push({ t: 'pagebreak' });
       if (head) {
         var num = head.querySelector('.sec-num');
         var h3 = head.querySelector('h3');
@@ -3421,6 +4176,7 @@
     blocks.forEach(function (b) {
       switch (b.t) {
         case 'h1': doc.h1(b.num, b.title, b.tag); break;
+        case 'pagebreak': doc.newPage(); break;
         case 'h2': doc.h2(b.text); break;
         case 'p': doc.par(b.runs, PFS.body, { after: 8 }); break;
         case 'abstract': doc.abstractBox(b.runs); break;
@@ -3633,9 +4389,11 @@
 
   function buildSheet(kind) {
     var plan = ensurePlanShape(state.plan);
+    var official = kind === 'research' && officialMode();
     function make(pageMap) {
       var doc = new Doc({ title: plan.title || state.topic || '', pageMap: pageMap || null });
-      drawCover(doc, plan);
+      if (official) drawOfficialCover(doc, plan);
+      else drawCover(doc, plan);
       doc.newPage();
       renderBlocks(doc, docBlocks(kind));
       addFooters(doc);
@@ -3653,7 +4411,7 @@
     if (!state.plan) { toast('ابني خطة الأول.', true); return; }
     if (exporting) { toast('التصدير شغّال… استنى ثانية.'); return; }
     exporting = true;
-    var label = kind === 'research' ? 'بحث' : 'خطة';
+    var label = kind === 'research' ? (officialMode() ? 'استمارة' : 'بحث') : 'خطة';
     let base = 'مِحبرة - ' + label + ' - ' + safeFileName(state.plan.title);
     var isPdf = fmt === 'pdf';
     toast(isPdf ? 'بنجهّز ملف الـPDF…' : 'بنجهّز صور الصفحات…');
@@ -3802,6 +4560,7 @@
     return {
       system: sys.id,
       systemLabel: sys.label,
+      shape: shapeMode(),
       track: (trackInfo() || {}).id || '',
       trackLabel: (trackInfo() || {}).label || '',
       trackAdvanced: (trackInfo() || {}).advanced || '',
@@ -3824,6 +4583,7 @@
     if (f.track && TRACKS[f.track] && el.track) el.track.value = f.track;
     if (f.systemOther && el.sysOther) el.sysOther.value = f.systemOther;
     syncSystemFields();
+    if (f.shape && SHAPES[f.shape] && el.shape) el.shape.value = f.shape;
     renderSubjectOptions();
     if (f.subject && SUBJECTS[f.subject]) el.subject.value = f.subject;
     if (f.grade) el.grade.value = f.grade;
@@ -3889,10 +4649,14 @@
     var sys = systemInfo();
     if (el.sysOtherWrap) el.sysOtherWrap.hidden = sys.id !== 'other';
     if (el.checkRulesWrap) el.checkRulesWrap.hidden = !!(sys.known && sys.rules);
+    syncShapeLabels(officialMode());
   }
   el.system.addEventListener('change', function () {
     syncSystemFields();
     syncTrackField(false);
+    /* شكل المخرج الافتراضي بيتحدد من النظام: بكالوريا = استمارة الوزارة، غيرها = بحث أكاديمي. */
+    if (el.shape) el.shape.value = shapeDefaultFor(systemInfo().id);
+    syncShapeLabels(officialMode());
     persistForm();
   });
   if (el.track) el.track.addEventListener('change', function () {
@@ -3900,6 +4664,11 @@
     persistForm();
   });
   if (el.sysOther) el.sysOther.addEventListener('input', persistForm);
+  if (el.shape) el.shape.addEventListener('change', function () {
+    persistForm();
+    syncShapeLabels(officialMode());
+    if (state.plan && !state.readOnly) paint(state.plan, { sources: state.sources });
+  });
 
   var typeTimer = null;
   el.topic.addEventListener('input', function () {
@@ -3994,6 +4763,7 @@
     el.charCount.textContent = el.topic.value.length + ' / 300';
     el.system.value = DEMO.meta.system || 'bac';
     if (DEMO.meta.track && el.track) el.track.value = DEMO.meta.track;
+    if (el.shape) el.shape.value = shapeDefaultFor(el.system.value);
     syncSystemFields();
     syncTrackField(true);
     el.subject.value = DEMO.meta.subject;
@@ -4559,8 +5329,10 @@
       var model = currentModel();
       var form = model.form || {};
       var base = shortTitle(state.plan.title || state.topic);
-      var fullModel = currentModel({ docKind: 'research' });
-      var files = [{ name: 'بحث ' + base + ' - البحث الكامل.docx', blob: buildDocxBlob(fullModel) }];
+      /* حزمة الفريق بتاخد نفس شكل المخرج المختار: الاستمارة أو البحث الأكاديمي. */
+      var bundleKind = officialMode() ? 'official' : 'research';
+      var fullModel = currentModel({ docKind: bundleKind });
+      var files = [{ name: 'بحث ' + base + ' - ' + (bundleKind === 'official' ? 'الاستمارة الكاملة' : 'البحث الكامل') + '.docx', blob: buildDocxBlob(fullModel) }];
       (form.students || []).forEach(function (st, i) {
         if (!st || !st.name) return;
         var m2 = currentModel({ solo: { student: st, index: i } });
@@ -4780,11 +5552,12 @@
       sp: anon ? '' : (form.supervisor || cover.supervisor || ''),
       sd: form.start || '',
       dd: form.due || '',
+      gr: anon ? '' : (form.group || ''),
       an: anon ? 1 : 0,
       n: anon ? [] : (form.students || []).map(function (st) { return (st.name || '').trim(); }).filter(Boolean),
       mq: plan.mainQuestion || '',
       sub: (plan.researches || []).map(function (r) { return { t: r.title, q: r.question || '' }; }),
-      tl: (form.stages || []).map(function (sg) { return { n: sg.name, a: sg.start || '', b: sg.due || '', st: sg.state || '' }; }),
+      tl: (form.stages || []).map(function (sg) { return { n: sg.name, k: sg.tasks || '', a: sg.start || '', b: sg.due || '', st: sg.state || '' }; }),
       src: ((state.sources && state.sources.items) || []).slice(0, 6).map(function (x) {
         return { t: x.title, u: x.url, s: x.site || x.domain || '', y: x.year || '' };
       })
@@ -5008,11 +5781,13 @@
       edu: data.e || '',
       start: data.sd || '',
       due: data.dd || '',
+      group: data.gr || '',
       mainQ: data.mq || '',
       reasons: pad5(st.reasons || []),
       outcomes: pad5(st.outcomes || []),
       students: students,
-      stages: (data.tl || []).map(function (x) { return { name: x.n, start: x.a, due: x.b, state: x.st }; }),
+      stages: (data.tl || []).map(function (x) { return { name: x.n, tasks: x.k || '', start: x.a, due: x.b, state: x.st }; }),
+      stageTasks: (data.tl || []).map(function (x) { return x.k || ''; }),
       aiRows: (st.aiRows && st.aiRows.length) ? st.aiRows : defaultAiRows(),
       reviewNotes: st.reviewNotes || '',
       reviewFixes: st.reviewFixes || ''
@@ -5081,48 +5856,175 @@
     return out.map(function (x) { return String(x || ''); });
   }
 
+  /* ============ مسودات خطة الطالب (الحقول الأربعة) ============
+     مبررات الأدوات والعينة والمصادر الأولية والتحديات بتتكتب لكل طالب
+     حسب أداته وسؤاله الفرعي، مش سطر واحد متكرر للخمسة. كلها قابلة للتعديل،
+     ولو الطالب غيّر أداته والمسودة لسه ما اتعدلتش بتتغير معاها. */
+  var TOOL_DRAFTS = {
+    survey: [
+      {
+        why: 'الاستبيان مناسب للسؤال الفرعي «{q}» لأنه محتاج إجابات من عدد كبير في وقت قصير، مش رأي شخص واحد.',
+        sample: 'عينة بشرية من طلاب ومعلمي المدرسة تُختار من الصفوف المتاحة، والعدد النهائي يتحدد بعد التجربة الأولية للاستبيان.',
+        sources: 'إجابات الاستبيان نفسها + أسئلة مبنية على «{t}».',
+        challenges: 'أخطر ما في «{t}» هو جدية الإجابات وحجم العينة. الحل: أسئلة قصيرة، وتجربة أولية على مجموعة صغيرة، وتفريغ النتائج أولًا بأول.'
+      },
+      {
+        why: 'الاستبيان يحوّل «{q}» إلى عبارات محددة تُقاس، فالنتيجة تبقى أرقامًا قابلة للمقارنة.',
+        sample: 'عينة بشرية من داخل المدرسة تغطي الفئات المرتبطة بالسؤال، وتُوزّع الاستمارة خلال فترة تنفيذ المشروع.',
+        sources: 'نتائج الاستبيان + دراسات منشورة عن «{t}» لمقارنة الإجابات بها.',
+        challenges: 'تحيّز الإجابات عند التوزيع على الزملاء في «{t}». الحل: توزيع مجهول الهوية، وتجربة أولية قبل التوزيع.'
+      }
+    ],
+    data: [
+      {
+        why: 'تحليل البيانات يناسب «{q}» لأنه محتاج أرقامًا ومؤشرات، مش وصفًا عامًا.',
+        sample: 'أرقام وإحصاءات منشورة تغطي الفترة {y}، من تقارير رسمية وقواعد بيانات مفتوحة.',
+        sources: 'تقارير رسمية وقواعد بيانات مفتوحة عن «{t}» خلال {y}.',
+        challenges: 'دقة الأرقام واختلاف سنة النشر في «{t}». الحل: مصدر رسمي واحد لكل مؤشر، وذكر سنة كل رقم.'
+      },
+      {
+        why: 'السؤال «{q}» إجابته رقم مقارن، فتحليل البيانات هو الأداة المباشرة له.',
+        sample: 'سلسلة زمنية من الأرقام المنشورة عن الفترة {y}، مع جدول مستقل لكل مؤشر.',
+        sources: 'جداول الإحصاءات المنشورة + تقارير عن «{t}» خلال {y}.',
+        challenges: 'تعارض الأرقام بين المصادر في «{t}». الحل: تثبيت مصدر أساسي، وذكر المصدر البديل عند الاختلاف.'
+      }
+    ],
+    docs: [
+      {
+        why: 'تحليل الوثائق يناسب «{q}» لأنه يسأل عن مضمون نصوص ومقارنتها، لا عن رأي أشخاص.',
+        sample: 'نصوص ووثائق منشورة عن «{t}» تغطي الفترة {y}.',
+        sources: 'تقارير ومقالات منشورة عن «{t}»، مع رابط لكل وثيقة.',
+        challenges: 'اختلاف مستوى الوثائق والترجمة والنقل الحرفي في «{t}». الحل: النص الأصلي، وتوثيق كل اقتباس بعلامات تنصيص.'
+      },
+      {
+        why: 'الوثائق المنشورة أقرب دليل مباشر على «{q}»، وتسمح بالمقارنة بين أكثر من مصدر.',
+        sample: 'مجموعة وثائق ومقالات عن «{t}» خلال {y}، مختارة بحسب قربها من السؤال.',
+        sources: 'أرشيف المقالات والتقارير المنشورة عن «{t}» خلال {y}.',
+        challenges: 'الاعتماد على ملخصات بدل النص الكامل في «{t}». الحل: الرجوع للأصل عند كل رقم أو اقتباس.'
+      }
+    ],
+    interview: [
+      {
+        why: 'المقابلة تعطي إجابة مباشرة على «{q}» من شخص داخل الموضوع، وتكشف ما لا تكتبه المصادر.',
+        sample: 'عدد محدود من المقابلات مع معلمين أو مختصين مرتبطين بـ«{t}» خلال فترة المشروع.',
+        sources: 'نصوص المقابلات + مصادر منشورة عن «{t}» للتحقق من كلام المشاركين.',
+        challenges: 'تأثر إجابات المشاركين بصيغة السؤال في «{t}». الحل: أسئلة مفتوحة، وبنفس الترتيب لكل مشارك.'
+      }
+    ],
+    observation: [
+      {
+        why: 'الملاحظة تسجل ما يحدث فعلًا في «{q}» بدل الاعتماد على وصف الآخرين.',
+        sample: 'ملاحظة ميدانية في المكان المرتبط بـ«{t}» على أكثر من جلسة خلال فترة المشروع.',
+        sources: 'سجل الملاحظات اليومي + مصادر منشورة عن «{t}» لمقارنة ما لوحظ.',
+        challenges: 'تأثير وجود الملاحظ على السلوك في «{t}». الحل: أكثر من جلسة، وتسجيل الوصف منفصلًا عن التفسير.'
+      }
+    ],
+    lab: [
+      {
+        why: 'التجربة تعطي نتيجة مقاسة على «{q}» يمكن تكرارها والتحقق منها.',
+        sample: 'عدد من التجارب المتكررة على المتغيرات المرتبطة بـ«{t}» خلال فترة المشروع.',
+        sources: 'نتائج التجارب المسجلة + مصادر منشورة عن «{t}».',
+        challenges: 'تغير الظروف بين تجربة وأخرى في «{t}». الحل: تثبيت المتغيرات، وتكرار كل تجربة أكثر من مرة.'
+      }
+    ],
+    sim: [
+      {
+        why: 'المحاكاة تسمح باختبار «{q}» في ظروف متغيرة من غير تكلفة أو خطر.',
+        sample: 'عدد من جلسات المحاكاة على السيناريوهات المرتبطة بـ«{t}» خلال فترة المشروع.',
+        sources: 'مخرجات المحاكاة المسجلة + مصادر منشورة عن «{t}».',
+        challenges: 'اختلاف نتائج المحاكاة عن الواقع في «{t}». الحل: مقارنة كل نتيجة بمصدر واقعي، وتكرار السيناريو أكثر من مرة.'
+      }
+    ]
+  };
+
+  function draftGuideKey(tools, plan) {
+    var list = (tools && tools.length) ? tools : ((plan && plan.methodology && plan.methodology.tools) || []);
+    var t = list.join(' · ');
+    if (!t) return 'docs';
+    if (/استبيان/.test(t)) return 'survey';
+    if (/مقابل/.test(t)) return 'interview';
+    if (/ملاحظ/.test(t)) return 'observation';
+    if (/معمل|تجرب/.test(t)) return 'lab';
+    if (/محاكاة/.test(t)) return 'sim';
+    if (/بيانات|إحصا|أرقام/.test(t)) return 'data';
+    return 'docs';
+  }
+
+  function studentDraft(plan, st, i) {
+    plan = plan || {};
+    st = st || {};
+    var key = draftGuideKey(st.tools, plan);
+    var variants = TOOL_DRAFTS[key] || TOOL_DRAFTS.docs;
+    var v = variants[Math.abs(i) % variants.length];
+    var r = (plan.researches || [])[i] || {};
+    var q = st.subQ || r.question || '';
+    var t = r.title || plan.title || '';
+    var y = r.years || '';
+    function fill(x) {
+      return String(x || '')
+        .replace(/\{q\}/g, q)
+        .replace(/\{t\}/g, t)
+        .replace(/\{y\}/g, y || 'فترة تنفيذ المشروع');
+    }
+    return { why: fill(v.why), sample: fill(v.sample), sources: fill(v.sources), challenges: fill(v.challenges) };
+  }
+
   function defaultFollow() {
     var plan = state.plan || {};
     var cover = coverData();
     var names = [cover.student, cover.student2, cover.student3, cover.student4, cover.student5]
       .map(function (n) { return (n || '').trim(); }).filter(function (n) { return !!n; });
-    var start = new Date();
-    var due = new Date(start.getTime() + 21 * 864e5);
+    /* مفيش تواريخ افتراضية: بداية المشروع والتسليم والمراحل بتسيب فاضية لحد ما المستخدم يكتبها. */
     var researches = plan.researches || [];
+    /* عدد الأعضاء: الأسماء اللي في الإعدادات، وإلا العدد اللي اتحدد، وإلا خمسة لأن الخطة خمسة أبحاث. */
+    var teamN = names.length;
+    if (!teamN) {
+      var covN = parseInt(cover.count, 10) || 0;
+      teamN = covN > 1 ? covN : (researches.length || 5);
+    }
     var students = [];
     for (var i = 0; i < 5; i++) {
-      students.push({
+      var st0 = {
         name: names[i] || '',
         role: i === 0 ? 'قائد الفريق' : 'عضو فريق',
         group: '',
         mainQ: plan.mainQuestion || '',
         subQ: (researches[i] && researches[i].question) || '',
-        tools: [],
-        why: '',
-        sample: '',
-        sources: '',
-        challenges: ''
-      });
+        tools: []
+      };
+      /* مسودة لكل طالب من سؤاله الفرعي وأداته — بتتعدل من الاستمارة. */
+      var draft = studentDraft(plan, st0, i);
+      st0.why = draft.why;
+      st0.sample = draft.sample;
+      st0.sources = draft.sources;
+      st0.challenges = draft.challenges;
+      st0.auto = draft;
+      students.push(st0);
     }
-    var stages = STAGES.map(function (name, i) {
-      var s0 = new Date(start.getTime() + i * 3 * 864e5);
-      var s1 = new Date(start.getTime() + (i * 3 + 3) * 864e5);
-      return { name: name, start: isoDate(s0), due: isoDate(s1), state: STAGE_STATES[0] };
+    var stages = STAGES.map(function (name) {
+      return { name: name, tasks: '', start: '', due: '', state: STAGE_STATES[0] };
+    });
+    /* مهام المراحل: اللي في الخريطة الزمنية للخطة، وبتتعدّل في الاستمارة. */
+    var stageTasks = STAGES.map(function (name, i) {
+      var t = (plan.timeline || [])[i];
+      return (t && t.tasks && t.tasks.length) ? t.tasks.join(' · ') : '';
     });
     return {
       title: plan.title || state.topic || '',
       subject: subjectLabel(plan.subjectKey || el.subject.value),
       supervisor: cover.supervisor,
-      teamCount: String(Math.max(names.length, parseInt(cover.count, 10) || 1)),
+      teamCount: String(teamN),
       school: cover.school,
       edu: cover.edu || '',
-      start: isoDate(start),
-      due: isoDate(due),
+      group: '',
+      start: '',
+      due: '',
       mainQ: plan.mainQuestion || '',
       reasons: pad5(plan.formReasons),
       outcomes: pad5(plan.formOutcomes),
       students: students,
       stages: stages,
+      stageTasks: stageTasks,
       aiRows: defaultAiRows(),
       reviewNotes: '',
       reviewFixes: ''
@@ -5168,6 +6070,7 @@
     el.fStart.value = data.start;
     el.fDue.value = data.due;
     el.fMainQ.value = data.mainQ;
+    if (el.fGroup) el.fGroup.value = data.group || '';
     el.fReviewNotes.value = data.reviewNotes || '';
     el.fReviewFixes.value = data.reviewFixes || '';
 
@@ -5208,13 +6111,21 @@
 
     el.fTimeline.innerHTML = '';
     var head = mk('div', 'f-stage');
-    ['المرحلة', 'موعد البدء', 'موعد التسليم', 'حالة التنفيذ'].forEach(function (t) {
+    ['المرحلة', 'المهام والأنشطة', 'موعد البدء', 'موعد التسليم', 'حالة التنفيذ'].forEach(function (t) {
       head.appendChild(mk('span', 'f-stage-head', t));
     });
     el.fTimeline.appendChild(head);
     data.stages.forEach(function (sg, i) {
       var row = mk('div', 'f-stage');
       row.appendChild(mk('span', 'f-stage-name', arNum(i + 1) + '. ' + sg.name));
+      var tk = mk('input');
+      tk.type = 'text';
+      tk.id = 'fStageTasks' + (i + 1);
+      tk.className = 'f-stage-tasks';
+      tk.maxLength = 200;
+      tk.placeholder = 'المهام والأنشطة';
+      tk.value = (sg.tasks != null && sg.tasks !== '') ? sg.tasks : ((data.stageTasks || [])[i] || '');
+      row.appendChild(tk);
       var s1 = mk('input'); s1.type = 'date'; s1.id = 'fStageStart' + (i + 1); s1.value = sg.start || '';
       var s2 = mk('input'); s2.type = 'date'; s2.id = 'fStageDue' + (i + 1); s2.value = sg.due || '';
       var sel = mk('select'); sel.id = 'fStageState' + (i + 1);
@@ -5236,6 +6147,33 @@
       bits.push(data.teamCount + ' أعضاء');
       bits.forEach(function (b) { el.formMeta.appendChild(mk('span', null, b)); });
     }
+  }
+
+  /* أدوات الطالب اتغيرت: المسودة اللي لسه ما اتعدلتش بتتكتب من جديد على الأدوات الجديدة. */
+  function refreshStudentDraft(i) {
+    var data = state.follow;
+    if (!data || !data.students || !data.students[i]) return;
+    var st = data.students[i];
+    var block = document.querySelectorAll('#fIndividual .f-student')[i];
+    if (!block) return;
+    var tools = [];
+    block.querySelectorAll('.f-chip').forEach(function (c) {
+      if (c.getAttribute('aria-pressed') === 'true') tools.push(c.dataset.tool);
+    });
+    st.tools = tools;
+    var draft = studentDraft(state.plan || {}, st, i);
+    var prev = st.auto || {};
+    var ids = { why: 'fStWhy', sample: 'fStSample', sources: 'fStSources', challenges: 'fStChallenges' };
+    Object.keys(ids).forEach(function (k) {
+      var f = $(ids[k] + (i + 1));
+      if (!f) return;
+      var cur = String(f.value || '').trim();
+      if (!cur || cur === String(prev[k] || '').trim()) {
+        f.value = draft[k];
+        st[k] = draft[k];
+      }
+    });
+    st.auto = draft;
   }
 
   function studentBlock(st, i) {
@@ -5283,6 +6221,7 @@
       var chip = e.target.closest('.f-chip');
       if (!chip) return;
       chip.setAttribute('aria-pressed', chip.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+      refreshStudentDraft(i);
       scheduleFollowSave();
     });
     return box;
@@ -5311,6 +6250,7 @@
     data.start = el.fStart.value;
     data.due = el.fDue.value;
     data.mainQ = el.fMainQ.value.trim();
+    data.group = el.fGroup ? el.fGroup.value.trim() : (data.group || '');
     data.reviewNotes = el.fReviewNotes.value.trim();
     data.reviewFixes = el.fReviewFixes.value.trim();
 
@@ -5348,11 +6288,13 @@
       function val(id) { var f = $(id); return f ? f.value : ''; }
       return {
         name: sg.name,
+        tasks: val('fStageTasks' + n),
         start: val('fStageStart' + n),
         due: val('fStageDue' + n),
         state: val('fStageState' + n) || STAGE_STATES[0]
       };
     });
+    data.stageTasks = data.stages.map(function (sg) { return sg.tasks || ''; });
 
     state.follow = data;
     return data;
@@ -5372,6 +6314,18 @@
     });
   }
 
+  /* ورقة الاستمارة بتتري من بيانات الاستمارة، فأي تعديل فيها لازم يبان عليها فورًا. */
+  function refreshOfficialSheet() {
+    if (!state.plan || state.readOnly || !el.researchBody || !officialMode()) return;
+    try {
+      var nodes = officialFormNodes(state.plan);
+      el.researchBody.innerHTML = '';
+      nodes.forEach(function (n) { el.researchBody.appendChild(n); n.classList.add('on'); });
+    } catch (e) {
+      if (window.console) console.warn('mihbara official', e);
+    }
+  }
+
   var followTimer = null;
   function scheduleFollowSave() {
     if (followTimer) clearTimeout(followTimer);
@@ -5379,6 +6333,7 @@
       if (!state.plan || state.readOnly) return;
       saveFollow(readFollow());
       refreshTeamTable();
+      refreshOfficialSheet();
     }, 500);
   }
 

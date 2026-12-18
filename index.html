@@ -79,6 +79,13 @@
             <option value="other">نظام تاني</option>
           </select>
         </label>
+        <label class="field" id="shapeWrap">
+          <span>شكل المخرج</span>
+          <select id="shape">
+            <option value="official" selected>استمارة المشروع البحثي</option>
+            <option value="academic">بحث أكاديمي حر</option>
+          </select>
+        </label>
         <label class="field" id="trackWrap" hidden>
           <span>المسار (البكالوريا)</span>
           <select id="track">
@@ -240,6 +247,7 @@
           <label class="f-field"><span>المادة الدراسية</span><input id="fSubject" type="text" maxlength="60"></label>
           <label class="f-field"><span>اسم المشرف / المعلم</span><input id="fSupervisor" type="text" maxlength="70"></label>
           <label class="f-field"><span>عدد أعضاء الفريق</span><input id="fTeamCount" type="number" min="1" max="99" step="1"></label>
+          <label class="f-field"><span>اسم المجموعة</span><input id="fGroup" type="text" maxlength="80" placeholder="مثال: فريق Debuggers"></label>
           <label class="f-field"><span>المدرسة</span><input id="fSchool" type="text" maxlength="90" placeholder="اسم المدرسة / الجامعة"></label>
           <label class="f-field"><span>الإدارة التعليمية</span><input id="fEdu" type="text" maxlength="70"></label>
           <label class="f-field"><span>تاريخ بدء المشروع</span><input id="fStart" type="date"></label>
@@ -275,6 +283,7 @@
 
       <section class="f-sec">
         <h3><span>٧</span> الخريطة الزمنية <em>٦ مراحل</em></h3>
+        <p class="f-hint">المهام والأنشطة بتتعبّى من الخريطة الزمنية في الورقة، وتقدر تعدّلها هنا.</p>
         <div class="f-timeline" id="fTimeline"></div>
       </section>
 
@@ -478,7 +487,7 @@
           </label>
           <label class="field light">
             <span>العام الدراسي</span>
-            <input id="coverYear" type="text" maxlength="20" placeholder="2026 / 2027">
+            <input id="coverYear" type="text" maxlength="20" placeholder="مثال: 2027 / 2028">
           </label>
         </div>
         <p class="key-hint">اسم المدرسة/الجامعة هو اللي بيطلع على الغلاف وفي استمارة المتابعة وفي ملفات الطلبة، وشكله بيتحدد منه أوتوماتيك (مدرسة / جامعة / أزهر). اللقب بيتكتب جنب الاسم (إعداد الطالب / إعداد الباحث…). لو كتبت أسماء الطلاب، العدد بيتحسب منهم والأسماء هي اللي تطلع على الغلاف (كل اسم في سطر). لو سبتها فاضية، «عدد الطلاب» هو اللي يطلع. كله بيتحفظ على جهازك.</p>
