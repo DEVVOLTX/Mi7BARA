@@ -84,6 +84,11 @@
           <select id="shape">
             <option value="official" selected>استمارة المشروع البحثي</option>
             <option value="academic">بحث أكاديمي حر</option>
+            <option value="booklet">كراسة العربي (توجيه البحيرة)</option>
+            <option value="teacher">ورقة المعلم (مقدمة · محتوى بمصادر · خاتمة)</option>
+            <option value="thesis">بحث أكاديمي كامل (٥ فصول · ١٥–٢٥ صفحة)</option>
+            <option value="thesisMid">بحث أكاديمي (٨–١٢ صفحة · للمدرسي)</option>
+            <option value="thesisLite">بحث أكاديمي مخفف (٥–٨ صفحات)</option>
           </select>
         </label>
         <label class="field" id="trackWrap" hidden>
@@ -173,6 +178,12 @@
       <button class="sheet-tab" id="tabForm" type="button" role="tab" aria-selected="false" hidden>استمارة المتابعة</button>
     </div>
 
+    <div class="teacher-bar" id="teacherBar" hidden>
+      <span>الورقة لـ</span>
+      <select id="teacherStudent"></select>
+      <span class="tb-note">كل طالب بيسلم ورقته لوحده — أو ملف واحد للفريق كله.</span>
+    </div>
+
     <div class="sheet" id="sheet">
       <div class="sheet-head">
         <div class="stamp">مِحبرة</div>
@@ -258,6 +269,7 @@
           <label class="f-field"><span>اسم المشرف / المعلم</span><input id="fSupervisor" type="text" maxlength="70"></label>
           <label class="f-field"><span>عدد أعضاء الفريق (٤–٥)</span><input id="fTeamCount" type="number" min="1" max="99" step="1"></label>
           <label class="f-field"><span>اسم المجموعة</span><input id="fGroup" type="text" maxlength="80" placeholder="مثال: فريق Debuggers"></label>
+          <label class="f-field"><span>الفصل</span><input id="fClass" type="text" maxlength="40" placeholder="مثال: 2/11"></label>
           <label class="f-field"><span>المدرسة</span><input id="fSchool" type="text" maxlength="90" placeholder="اسم المدرسة / الجامعة"></label>
           <label class="f-field"><span>الإدارة التعليمية</span><input id="fEdu" type="text" maxlength="70"></label>
           <label class="f-field"><span>تاريخ بدء المشروع</span><input id="fStart" type="date"></label>
@@ -429,6 +441,17 @@
           <span class="switch-copy">
             <b>استمارة الإفصاح عن استخدام أدوات الذكاء الاصطناعي</b>
             <em>بتتحط في آخر ملف البحث. شيل العلامة لو مش عايزها تطلع في الـWord خالص. القسم وفهرسه بيتشالوا مع بعض.</em>
+          </span>
+        </label>
+      </div>
+
+      <div class="key-block">
+        <label class="switch-row" for="srcUnderToggle">
+          <input id="srcUnderToggle" type="checkbox" checked>
+          <span class="switch-track" aria-hidden="true"><span class="switch-dot"></span></span>
+          <span class="switch-copy">
+            <b>مصدر تحت كل فقرة</b>
+            <em>في «ورقة المعلم»: سطر المصدر بيطلع تحت كل فقرة بخط أصغر (فقرة ١٤ / مصدر ١٢). المصدر بيتاخد من المصادر المسحوبة فعلاً، ولو مفيش يطلع فاضي بالنقط.</em>
           </span>
         </label>
       </div>

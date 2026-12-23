@@ -135,10 +135,13 @@
     official: { label: 'استمارة المشروع البحثي' },
     academic: { label: 'بحث أكاديمي حر' },
     booklet: { label: 'كراسة العربي (توجيه البحيرة)' },
-    teacher: { label: 'ورقة المعلم (مقدمة · محتوى بمصادر · خاتمة)' }
+    teacher: { label: 'ورقة المعلم (مقدمة · محتوى بمصادر · خاتمة)' },
+    thesis: { label: 'بحث أكاديمي كامل (٥ فصول · ١٥–٢٥ صفحة)' },
+    thesisMid: { label: 'بحث أكاديمي (٨–١٢ صفحة · للمدرسي)' },
+    thesisLite: { label: 'بحث أكاديمي مخفف (٥–٨ صفحات)' }
   };
 
-  function shapeDefaultFor(systemId) { return systemId === 'bac' ? 'official' : 'academic'; }
+  function shapeDefaultFor(systemId) { return systemId === 'bac' ? 'official' : 'thesisMid'; }
 
   function shapeMode() {
     var v = el.shape ? el.shape.value : '';
@@ -155,6 +158,11 @@
 
   /* ورقة المعلم: غلاف + مقدمة + محتوى بمصدر تحت كل فقرة + خاتمة + مراجع. */
   function teacherMode() { return shapeMode() === 'teacher'; }
+
+  /* الشكلان الأكاديميان: كامل (٥ فصول بهيكل الرسالة) ومخفف (بدون فصل الإحصاء). */
+  function thesisMode() { var m = shapeMode(); return m === 'thesis' || m === 'thesisMid' || m === 'thesisLite'; }
+  function thesisKind() { var m = shapeMode(); return m === 'thesis' ? 'full' : (m === 'thesisMid' ? 'mid' : 'lite'); }
+  function thesisFull() { return thesisKind() === 'full'; }
 
   /* سويتش «مصدر تحت كل فقرة» — بيتحكم في سطر المصدر في كل الأوضاع. */
   var LS_SRC_UNDER = 'mihbara.srcUnder';
@@ -1658,6 +1666,253 @@
     return nodes;
   }
 
+  /* ================= الشكلان الأكاديميان =================
+     هيكل رسالة أكاديمية: غلاف جامعي، فهرس، قوائم جداول/أشكال، خمسة فصول، مراجع، ملاحق.
+     المحتوى بيتجمع من حقول الخطة الموجودة (مشكلة، أهداف، أهمية، فروض، منهجية، نتائج، توصيات)
+     ومن المصادر الحقيقية. أي حاجة محتاجة بيانات ميدانية بتطلع سطر منقّط، مفيش أرقام متألفة. */
+
+  var THESIS_CH = ['الإطار العام للدراسة', 'الإطار النظري والدراسات السابقة', 'منهجية الدراسة', 'الدراسة الميدانية', 'النتائج والتوصيات'];
+  var THESIS_CH_LITE = ['المقدمة ومشكلة الدراسة', 'أهداف الدراسة وأسئلتها', 'الخلفية النظرية', 'منهجية الدراسة', 'النتائج والتوصيات'];
+
+  function thesisDocModel(plan) {
+    var kind = thesisKind();               /* full | mid | lite */
+    var full = kind === 'full';
+    var cov = coverData();
+    var f = (function () { try { return currentFollowData() || {}; } catch (e) { return {}; } })();
+    var items = (state.sources && state.sources.items) || [];
+    var refs = items.slice(0, 12);
+    var team = [];
+    try {
+      team = (f.team || []).map(function (t) { return (t && (t.name || t)) || ''; }).filter(Boolean);
+    } catch (e) { team = []; }
+
+    /* كل حقل بيطلع مرة واحدة بس، وعلى مستوى الجملة كمان:
+       أي جملة (٨ كلمات أو أكتر) اتكررت في نفس المستند بتتشال ويفضل أول ظهور لها. */
+    var seen = {};
+    var seenSent = {};
+    function cleanSentences(t) {
+      var parts = String(t).match(/[^.؟!؛]+[.؟!؛]?/g) || [];
+      var keep = [];
+      parts.forEach(function (raw) {
+        var one = raw.trim();
+        if (!one) return;
+        var norm = one.replace(/[.؟!؛]/g, '').replace(/\s+/g, ' ').trim();
+        var wc = norm.split(/\s+/).filter(Boolean).length;
+        if (wc >= 8) {
+          if (seenSent[norm]) return;
+          seenSent[norm] = 1;
+        }
+        keep.push(one);
+      });
+      return keep.join(' ').trim();
+    }
+    function once(list) {
+      var out = [];
+      (list || []).forEach(function (x) {
+        var t = cleanSentences(String(x == null ? '' : x).trim());
+        if (!t) return;
+        var k = t.replace(/\s+/g, ' ');
+        if (seen[k]) return;
+        seen[k] = 1;
+        out.push(t);
+      });
+      return out;
+    }
+
+    var cover = {
+      uni: f.school || cov.school || '',
+      faculty: f.faculty || '',
+      dept: f.dept || '',
+      title: plan.title || state.topic || '',
+      sub: plan.mainQuestion || '',
+      degree: 'بحث أكاديمي مقدَّم ضمن متطلبات المادة',
+      by: team.join(' · ') || f.student || '',
+      supervisor: f.supervisor || cov.supervisor || '',
+      year: f.year || cov.year || ''
+    };
+
+    function methodSections(p) {
+      var m = p.methodology || {};
+      return [
+        { h: 'منهج الدراسة', paras: once([m.approach || FILL_LINE]) },
+        { h: 'أدوات جمع البيانات', bullets: once(m.tools) },
+        { h: 'مجتمع وعينة الدراسة', paras: once([m.sample || FILL_LINE]) },
+        { h: 'أساليب التحليل', paras: once(['المتوسطات والانحرافات المعيارية ومعاملات الارتباط: ' + FILL_LINE]) },
+        { h: 'الضوابط الأخلاقية', bullets: once(m.ethics) }
+      ];
+    }
+    function resultSections(p) {
+      var res = (p.results && p.results.length) ? p.results : (p.conclusion || []);
+      return [
+        { h: 'أولاً: نتائج الدراسة', bullets: once(res) },
+        { h: 'ثانياً: توصيات الدراسة', bullets: once(p.recommendations) },
+        { h: 'ثالثاً: الخاتمة', paras: once((p.conclusion || []).slice(0, 2)) }
+      ];
+    }
+    function theorySections(p, short) {
+      return (p.researches || []).map(function (r) {
+        var body = (r.body && r.body.length ? r.body : (r.points || [])).slice();
+        if (short) body = body.slice(0, 1);
+        return { h: r.title, paras: once(body) };
+      });
+    }
+
+    var chapters = [];
+
+    if (full) {
+      /* الفصل الأول: الإطار العام */
+      var hyps = once(plan.hypotheses || []).map(function (h, i) {
+        var t = /^(يُتوقع|يتوقع|توجد|يوجد|هناك)/.test(h) ? h : ('يُتوقع أن ' + h);
+        return 'الفرض ' + arNum(i + 1) + ': ' + t;
+      });
+      chapters.push({ title: 'الإطار العام للدراسة', sections: [
+        { h: 'أولاً: مشكلة الدراسة', paras: once([plan.problem || (plan.introduction || [])[0] || FILL_LINE]) },
+        { h: 'ثانياً: مصطلحات الدراسة', bullets: once((plan.concepts || []).map(function (c) { return c + ': ' + FILL_LINE; })) },
+        { h: 'ثالثاً: الدراسات السابقة', paras: once(['الدراسات السابقة المتاحة في قائمة المصادر:']),
+          bullets: refs.length ? refs.map(function (r, i) { return arNum(i + 1) + '. ' + apaEntry(r); }) : [FILL_LINE] },
+        { h: 'رابعاً: أهداف الدراسة', bullets: once(plan.objectives) },
+        { h: 'خامساً: أهمية الدراسة', paras: once(plan.importance) },
+        { h: 'سادساً: فروض الدراسة', bullets: hyps },
+        { h: 'سابعاً: حدود الدراسة', paras: once([plan.scopeNote || FILL_LINE]) },
+        { h: 'ثامناً: هيكل الدراسة', bullets: ['الفصل ١: الإطار العام للدراسة', 'الفصل ٢: الإطار النظري', 'الفصل ٣: منهجية الدراسة', 'الفصل ٤: منهجية مقترحة', 'الفصل ٥: النتائج والتوصيات'] }
+      ] });
+      chapters.push({ title: 'الإطار النظري', sections: theorySections(plan, false) });
+      chapters.push({ title: 'منهجية الدراسة', sections: methodSections(plan) });
+      /* الفصل الرابع: منهجية مقترحة — صفر أرقام متألفة */
+      chapters.push({ title: 'منهجية مقترحة', sections: [
+        { h: 'الدراسة الميدانية (اختيارية)', paras: ['مِحبرة مش بتألّف أرقام. القسم ده بيوصف اللي هتعمله لو قررت تعمل دراسة ميدانية؛ الجداول بتتعبّى ببياناتك انت: خصائص العينة، والتحليل الوصفي، واختبار الفروض. من غير بيانات حقيقية مفيش أرقام هنا.'] },
+        { h: 'الخطوات لو قررت تعملها', bullets: [
+          'تحديد مجتمع الدراسة والعينة: ' + FILL_LINE,
+          'اختيار الأداة (استبيان أو مقابلة) وتصميمها: ' + FILL_LINE,
+          'توزيع الأداة وجمع البيانات: ' + FILL_LINE,
+          'تحليل البيانات (متوسطات · ارتباط · اختبار الفروض): ' + FILL_LINE
+        ] },
+        { h: 'لو مش هتعملها', paras: ['سيب القسم ده زي ما هو أو احذفه. البحث بيفضل كامل من غير فصل ميداني.'] }
+      ] });
+      chapters.push({ title: 'النتائج والتوصيات', sections: resultSections(plan) });
+    } else if (kind === 'mid') {
+      chapters.push({ title: 'المقدمة ومشكلة الدراسة', sections: [
+        { h: 'المقدمة', paras: once((plan.introduction || []).slice(0, 3)) },
+        { h: 'مشكلة الدراسة', paras: once([plan.problem || FILL_LINE]) },
+        { h: 'أهمية الدراسة', paras: once(plan.importance) }
+      ] });
+      chapters.push({ title: 'أهداف الدراسة وأسئلتها', sections: [
+        { h: 'أهداف الدراسة', bullets: once(plan.objectives) },
+        { h: 'أسئلة الدراسة', bullets: once(plan.questions) }
+      ] });
+      chapters.push({ title: 'الخلفية النظرية', sections: theorySections(plan, false) });
+      chapters.push({ title: 'منهجية الدراسة', sections: methodSections(plan) });
+      chapters.push({ title: 'النتائج والتوصيات', sections: resultSections(plan) });
+    } else {
+      chapters.push({ title: 'المقدمة ومشكلة الدراسة', sections: [
+        { h: 'المقدمة', paras: once((plan.introduction || []).slice(0, 2)) },
+        { h: 'مشكلة الدراسة', paras: once([plan.problem || FILL_LINE]) }
+      ] });
+      chapters.push({ title: 'أهداف الدراسة وأسئلتها', sections: [
+        { h: 'أهداف الدراسة', bullets: once(plan.objectives) },
+        { h: 'أسئلة الدراسة', bullets: once(plan.questions) }
+      ] });
+      chapters.push({ title: 'الخلفية النظرية', sections: theorySections(plan, true) });
+      chapters.push({ title: 'منهجية الدراسة', sections: methodSections(plan).slice(0, 3) });
+      chapters.push({ title: 'النتائج والتوصيات', sections: resultSections(plan) });
+    }
+
+    /* أرقام صفحات الفهرس: تقدير من عدد كلمات كل فصل (٢٥٠ كلمة للصفحة). الغلاف ١، والفهرس ٢. */
+    var pg = 3;
+    var toc = [];
+    chapters.forEach(function (ch, i) {
+      var words = 0;
+      ch.sections.forEach(function (sec) {
+        (sec.paras || []).forEach(function (t) { words += String(t).split(/\s+/).length; });
+        (sec.bullets || []).forEach(function (t) { words += String(t).split(/\s+/).length; });
+      });
+      toc.push({ num: arNum(i + 1), t: 'الفصل ' + arNum(i + 1) + ': ' + ch.title, p: pg });
+      pg += Math.max(1, Math.round(words / 250));
+    });
+    toc.push({ num: '', t: 'المراجع', p: pg });
+
+    return { kind: kind, full: full, cover: cover, toc: toc, chapters: chapters, refs: refs };
+  }
+
+  function thesisTableNode(spec) {
+    var wrap = mk('div', 'pt-wrap');
+    var tbl = mk('table', 'pt');
+    var thead = document.createElement('thead');
+    var trh = document.createElement('tr');
+    spec.head.forEach(function (h) { trh.appendChild(mk('th', null, h)); });
+    thead.appendChild(trh);
+    tbl.appendChild(thead);
+    var tb = document.createElement('tbody');
+    spec.rows.forEach(function (r) {
+      var tr = document.createElement('tr');
+      r.forEach(function (c) { tr.appendChild(mk('td', null, c == null ? '' : String(c))); });
+      tb.appendChild(tr);
+    });
+    tbl.appendChild(tb);
+    wrap.appendChild(tbl);
+    return wrap;
+  }
+
+  function thesisNodes(plan) {
+    var m = thesisDocModel(plan);
+    var nodes = [];
+
+    /* الغلاف الجامعي */
+    var cv = mk('div', 't-cover th-cover');
+    cv.appendChild(mk('p', 't-cover-school', m.cover.uni || FILL_LINE));
+    cv.appendChild(mk('p', 't-cover-line', m.cover.faculty || FILL_LINE));
+    cv.appendChild(mk('p', 't-cover-line', m.cover.dept || FILL_LINE));
+    cv.appendChild(mk('h2', 't-cover-title', m.cover.title || ''));
+    if (m.cover.sub) cv.appendChild(mk('p', 't-cover-sub', m.cover.sub));
+    cv.appendChild(mk('p', 't-cover-line', m.cover.degree));
+    cv.appendChild(mk('p', 't-cover-line', 'إعداد: ' + (m.cover.by || FILL_LINE)));
+    cv.appendChild(mk('p', 't-cover-line', 'تحت إشراف: ' + (m.cover.supervisor || FILL_LINE)));
+    if (m.cover.year) cv.appendChild(mk('p', 't-cover-line', 'العام الجامعي: ' + m.cover.year));
+    var cvSec = mk('div', 'sec t-cover-sec sec-first');
+    cvSec.appendChild(cv);
+    nodes.push(cvSec);
+
+    /* فهرس المحتويات — بنفس markup فهرس البحث عشان يتصدّر في الـPDF بالشكل الصح */
+    var tocBox = mk('div', 'index-list');
+    m.toc.forEach(function (r) {
+      var row = mk('div', 'index-row');
+      row.appendChild(mk('b', null, r.num || ''));
+      row.appendChild(mk('span', null, r.t));
+      row.appendChild(mk('i', null, arNum(r.p)));
+      tocBox.appendChild(row);
+    });
+    nodes.push(sectionNode(null, 'فهرس المحتويات', tocBox, m.toc.length + ' عنصر'));
+
+    /* الفصول */
+    m.chapters.forEach(function (ch, i) {
+      var box = mk('div');
+      ch.sections.forEach(function (sec) {
+        box.appendChild(mk('p', 'th-h', sec.h));
+        (sec.paras || []).forEach(function (t) { box.appendChild(mk('p', 't-para', t)); });
+        if (sec.bullets && sec.bullets.length) box.appendChild(listNode(sec.bullets, 'mini-list'));
+        if (sec.table) box.appendChild(thesisTableNode(sec.table));
+      });
+      nodes.push(sectionNode(null, 'الفصل ' + arNum(i + 1) + ': ' + ch.title, box, ch.sections.length + ' مبحث'));
+    });
+
+    /* المراجع */
+    var refBox = mk('div');
+    if (m.refs.length) {
+      var refsWrap = mk('div', 't-refs');
+      m.refs.forEach(function (it, k) { refsWrap.appendChild(mk('p', 't-ref', arNum(k + 1) + '. ' + apaEntry(it))); });
+      refBox.appendChild(refsWrap);
+    } else {
+      refBox.appendChild(mk('p', 't-para', FILL_LINE));
+    }
+    nodes.push(sectionNode(null, 'المراجع', refBox, 'APA 7'));
+
+    /* الكامل والمتوسط: كل قسم بعد الغلاف في صفحة جديدة. المخفف بيمشي ورا بعضه عشان يفضل ٥–٨ صفحات. */
+    nodes.forEach(function (n, i) {
+      if (i > 0 && (m.kind !== 'lite' || i === 1 || i === nodes.length - 1)) n.classList.add('sec-break');
+    });
+    return nodes;
+  }
+
   function officialFormNodes(plan) {
     var f = currentFollowData() || {};
     var cover = officialCover();
@@ -2341,6 +2596,9 @@
       researchNodes = teacherNodes(plan);
       syncShapeLabels('teacher');
       syncTeacherBar(plan);
+    } else if (thesisMode()) {
+      researchNodes = thesisNodes(plan);
+      syncShapeLabels('thesis');
     } else {
       var rFront = sectionNode(null, 'الفهرس', frontMatterNode());
       var r1 = sectionNode(1, PAPER_TOC[0], abstractNode(plan), 'Abstract');
@@ -2396,6 +2654,10 @@
       state.sources = res;
       /* ورقة الاستمارة بتبني المراجع جوا الأقسام، فلما المصادر توصل بتتحدث. */
       if (officialMode()) refreshOfficialSheet();
+      /* البحث الأكاديمي: المراجع بتتحط من المصادر الحقيقية، فلما توصل بنعيد الرسم مرة واحدة. */
+      if (!preloaded && thesisMode() && state.plan === plan && !state.readOnly && res && (res.items || []).length) {
+        paint(plan, { sources: res });
+      }
       /* ورقة المعلم: بعد ما المصادر توصل، بنسأل الموديل يختار مصدر كل فقرة، وبعدين بنعيد الرسم. */
       if (teacherMode() && !state.readOnly && res && (res.items || []).length) {
         assignAllSources(plan).then(function (changed) {
@@ -2813,7 +3075,8 @@
     var subjLabel = subjectLabel(plan.subjectKey);
     var docKind = model.docKind === 'official' ? 'official'
       : (model.docKind === 'booklet' ? 'booklet'
-      : (model.docKind === 'teacher' ? 'teacher' : (model.docKind === 'plan' ? 'plan' : 'research')));
+      : (model.docKind === 'teacher' ? 'teacher'
+      : (model.docKind === 'thesis' ? 'thesis' : (model.docKind === 'plan' ? 'plan' : 'research'))));
 
     /* ---- ملف فردي لطالب واحد ---- */
     if (model.solo) {
@@ -3204,7 +3467,9 @@
       return para('عدد الطلاب: ' + arNum(count), { size: 30, bold: true, align: 'center', after: after, line: 300 });
     }
 
-    if (style === 'school') {
+    if (docKind === 'thesis') {
+      /* غلاف الرسالة بيتكتب جوه بلوك البحث الأكاديمي تحت (غلاف جامعي). */
+    } else if (style === 'school') {
       body += para('وزارة التربية والتعليم', { size: 22, align: 'center', after: 40, color: '6B6459', line: 280 });
       if (cover.edu) body += para('الإدارة التعليمية: ' + cover.edu, { size: 24, align: 'center', after: 40, color: '33302B', line: 280 });
       body += instPara({ size: 38, bold: true, align: 'center', after: 40, line: 300 });
@@ -3319,6 +3584,63 @@
           body += para(FILL_LINE, { size: 24, after: 80 });
         }
       });
+    }
+
+    /* ============ البحث الأكاديمي (كامل / مخفف) ============ */
+    if (docKind === 'thesis') {
+      var thm = thesisDocModel(plan);
+      function tH(t, brk) {
+        return para(t, { size: 34, bold: true, after: 200, before: brk ? 0 : 240, pageBreakBefore: !!brk, keepNext: true, color: '33302B' });
+      }
+      function tSub(t) {
+        return para(t, { size: 28, bold: true, before: 180, after: 90, keepNext: true, color: '33302B' });
+      }
+
+      /* الغلاف الجامعي */
+      body += para(thm.cover.uni || FILL_LINE, { size: 26, bold: true, align: 'center', after: 80, line: 300 });
+      body += para(thm.cover.faculty || FILL_LINE, { size: 24, align: 'center', after: 60 });
+      body += para(thm.cover.dept || FILL_LINE, { size: 24, align: 'center', after: 60 });
+      body += para(thm.cover.title, { size: 40, bold: true, align: 'center', before: 260, after: 140, line: 340 });
+      if (thm.cover.sub) body += para(thm.cover.sub, { size: 28, align: 'center', after: 200, line: 320 });
+      body += para(thm.cover.degree, { size: 26, align: 'center', after: 200 });
+      body += para('إعداد: ' + (thm.cover.by || FILL_LINE), { size: 26, align: 'center', after: 60 });
+      body += para('تحت إشراف: ' + (thm.cover.supervisor || FILL_LINE), { size: 26, align: 'center', after: 60 });
+      if (thm.cover.year) body += para('العام الجامعي: ' + thm.cover.year, { size: 26, align: 'center', after: 60 });
+
+      /* فهرس المحتويات */
+      body += para('فهرس المحتويات', { size: 32, bold: true, align: 'center', pageBreakBefore: true, after: 200, keepNext: true, color: '33302B' });
+      thm.toc.forEach(function (r) {
+        body += para(r.t + '   ' + '……………………………' + '   ' + arNum(r.p), { size: 24, after: 70, line: 320 });
+      });
+
+      /* الفصول */
+      thm.chapters.forEach(function (ch, i) {
+        body += tH('الفصل ' + arNum(i + 1) + ': ' + ch.title, true);
+        ch.sections.forEach(function (sec) {
+          body += tSub(sec.h);
+          (sec.paras || []).forEach(function (t) { body += para(t, { size: 28, after: 140, line: 360 }); });
+          (sec.bullets || []).forEach(function (t) { body += para('•  ' + t, { size: 26, after: 80, line: 340 }); });
+          if (sec.table) {
+            var rows = [sec.table.head.map(function (h) { return { text: h, bold: true, shade: true, align: 'center', size: 24 }; })];
+            sec.table.rows.forEach(function (r) {
+              rows.push(r.map(function (c) { return { text: c == null ? '' : String(c), size: 24, align: 'center' }; }));
+            });
+            var cols = sec.table.head.length;
+            var wpc = [];
+            for (var ci = 0; ci < cols; ci++) wpc.push(Math.round(100 / cols));
+            body += table(rows, wpc);
+          }
+        });
+      });
+
+      /* المراجع */
+      body += tH('المراجع', true);
+      if (thm.refs.length) {
+        thm.refs.forEach(function (it, k) { body += para(arNum(k + 1) + '.  ' + apaEntry(it), { size: 24, after: 80, line: 320 }); });
+      } else {
+        body += para(FILL_LINE, { size: 24, after: 80 });
+      }
+
     }
 
     /* ============ كراسة العربي (توجيه اللغة العربية بالبحيرة) ============ */
@@ -3897,24 +4219,31 @@
     var official = kind === 'research' && officialMode();
     var booklet = kind === 'research' && bookletMode();
     var teacher = kind === 'research' && teacherMode();
+    var thesis = kind === 'research' && thesisMode();
     if (kind === 'research' && (!state.sources || !(state.sources.items || []).length)) {
       toast('المراجع لسه بتتجمع. استنى ثانية وجرّب تاني لو عايزها في ملف البحث.');
     }
     try {
-      var model = { plan: ensurePlanShape(state.plan), cover: coverData(), sources: state.sources, form: null, docKind: official ? 'official' : (booklet ? 'booklet' : (teacher ? 'teacher' : kind)), lang: (el.lang && el.lang.value) || 'ar' };
+      var model = { plan: ensurePlanShape(state.plan), cover: coverData(), sources: state.sources, form: null, docKind: official ? 'official' : (booklet ? 'booklet' : (teacher ? 'teacher' : (thesis ? 'thesis' : kind))), lang: (el.lang && el.lang.value) || 'ar' };
       try { model.form = readFollow(); } catch (e) { model.form = state.follow || null; }
       var blob = buildDocxBlob(model);
-      var label = official ? 'استمارة' : (booklet ? 'كراسة' : (teacher ? 'ورقة' : (kind === 'research' ? 'بحث' : 'خطة')));
+      var label = official ? 'استمارة' : (booklet ? 'كراسة' : (teacher ? 'ورقة' : (thesis ? 'بحث أكاديمي' : (kind === 'research' ? 'بحث' : 'خطة'))));
       downloadBlob(blob, 'مِحبرة - ' + label + ' - ' + safeFileName(state.plan.title) + '.docx');
       toast(official
         ? 'ملف الاستمارة بينزل — غلاف، بيانات الفريق، صفحة لكل طالب، والأقسام الخمسة.'
+        : (thesis
+          ? (thesisKind() === 'full'
+            ? 'ملف البحث الكامل بينزل — غلاف جامعي، فهرس، وخمسة فصول ومراجع.'
+            : (thesisKind() === 'mid'
+              ? 'ملف البحث بينزل — غلاف، فهرس، مشكلة وأهداف وخلفية نظرية ومنهجية ونتائج ومراجع APA.'
+              : 'ملف البحث المخفف بينزل — غلاف، فهرس، وخمسة فصول قصيرة ومراجع APA.'))
         : (booklet
           ? 'ملف الكراسة بينزل — بطاقة المجموعة، وسبعة أقسام لكل طالب.'
           : (teacher
           ? 'ملف الورقة بينزل — غلاف، مقدمة، محتوى بمصادر، خاتمة، ومراجع.'
           : (kind === 'research'
           ? 'ملف البحث بينزل — فيه الهيكل الكامل والجداول والاستمارة في الآخر.'
-          : 'ملف الخطة بينزل — السؤال والأبحاث الخمسة والمصادر والخريطة الزمنية.'))));
+          : 'ملف الخطة بينزل — السؤال والأبحاث الخمسة والمصادر والخريطة الزمنية.')))));
     } catch (e) {
       if (window.console) console.error('mihbara docx', e);
       toast('مقدرتش أعمل ملف الـWord. جرّب تاني.', true);
@@ -5219,10 +5548,10 @@
     var official = kind === 'research' && officialMode();
     function make(pageMap) {
       var doc = new Doc({ title: plan.title || state.topic || '', pageMap: pageMap || null });
+      var coverInBlocks = kind === 'research' && (teacherMode() || thesisMode());
       if (official) drawOfficialCover(doc, plan);
-      else if (kind === 'research' && teacherMode()) { /* الغلاف أول قسم في الورقة */ }
-      else drawCover(doc, plan);
-      doc.newPage();
+      else if (!coverInBlocks) drawCover(doc, plan);
+      if (!coverInBlocks) doc.newPage();   /* الغلاف جوه الأقسام = من غير صفحة فاضية في الأول */
       renderBlocks(doc, docBlocks(kind));
       addFooters(doc);
       return doc;
@@ -5339,6 +5668,12 @@
   function wordTarget() {
     /* ورقة المعلم ٢–٣ صفحات محتوى، مش ٣٠٠٠–٥٠٠٠ كلمة. */
     if (teacherMode()) return { min: 500, max: 900, key: 'teacher' };
+    if (thesisMode()) {
+      var tk = thesisKind();
+      if (tk === 'full') return { min: 3750, max: 6250, key: 'thesis' };
+      if (tk === 'mid') return { min: 2500, max: 3500, key: 'thesisMid' };
+      return { min: 1250, max: 2000, key: 'thesisLite' };
+    }
     var v = el.wordsTarget ? String(el.wordsTarget.value || '') : '';
     return {
       min: (WORD_TARGETS[v] || WORD_TARGETS[WORD_TARGET_DEFAULT])[0],

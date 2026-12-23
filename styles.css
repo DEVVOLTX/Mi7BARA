@@ -1266,3 +1266,41 @@ table.pt-kv td.kv-v{line-height:2}
 .dl-menu b{font-size:13px; font-weight:600; letter-spacing:.01em}
 .dl-menu span{font-size:11.5px; line-height:1.6; color:#9aa0ae}
 @media print{ .dl-split{display:none !important} }
+
+/* ---- استمارة الوزارة: خانتين في السطر + سطور كتابة يدوية ---- */
+.pt-pairs{table-layout:fixed}
+.pt-pairs .kv-k{width:18%}
+.pt-pairs .kv-v{width:32%}
+.pt-blank{margin:4px 0 16px}
+.pt-blank .blank-line{height:26px; border-bottom:1px dotted #b9b2a6}
+@media print{ .pt-blank .blank-line{border-bottom:1px dotted #777} }
+
+/* ---- ورقة المعلم ---- */
+.teacher-bar{display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:10px 0 0; padding:8px 12px; border:1px solid var(--ink-line); border-radius:10px; font-family:var(--font-ui); font-size:13px; color:#c9c4b8}
+.teacher-bar select{background:rgba(255,255,255,.06); color:#e9e5db; border:1px solid var(--ink-line); border-radius:8px; padding:6px 10px; font-family:inherit; font-size:13px}
+.teacher-bar .tb-note{opacity:.65; font-size:12px}
+.t-cover{padding:36px 10px 26px; text-align:center}
+.t-cover-school{font-family:var(--font-ui); font-size:13px; color:#6b6459; margin:0 0 18px}
+.t-cover-title{font-family:var(--font-serif); font-size:30px; line-height:1.45; margin:0 0 14px; color:#141210}
+.t-cover-sub{font-size:17px; color:#3f3a33; margin:0 0 32px; line-height:1.8}
+.t-cover-line{font-family:var(--font-ui); font-size:14px; margin:0 0 8px; color:#33302b}
+.t-para{font-family:var(--font-serif); font-size:19px; line-height:2.05; margin:0 0 14px; color:#141414}
+.t-src{font-family:var(--font-ui); font-size:16px; color:#6b6b6b; margin:-4px 0 22px; line-height:1.75}
+.t-ref{font-family:var(--font-serif); font-size:15px; margin:0 0 10px; line-height:1.9}
+@media print{
+  .teacher-bar{display:none !important}
+  .t-para{font-size:14pt}
+  .t-src{font-size:12pt; color:#555}
+  .t-cover-title{font-size:22pt}
+}
+
+/* ===== البحث الأكاديمي (كامل / مخفف) ===== */
+.th-cover .t-cover-title { font-size: 30px; line-height: 1.5; margin: 18px 0 8px; }
+.th-cover .t-cover-line { color: #4A453D; }
+.th-toc { display: flex; flex-direction: column; gap: 6px; }
+.th-toc-row { display: flex; align-items: baseline; gap: 8px; font-size: 15px; }
+.th-toc-t { color: #2E2A24; }
+.th-toc-d { flex: 1; color: #B9B1A4; letter-spacing: 2px; overflow: hidden; white-space: nowrap; }
+.th-toc-p { color: #7A7167; font-variant-numeric: tabular-nums; }
+.th-h { font-weight: 700; color: #2E2A24; margin: 18px 0 8px; }
+.pt-wrap table.pt th { background: #F1ECE3; font-weight: 700; }
