@@ -30,7 +30,7 @@
     'جمع المادة العلمية',
     'التغذية الراجعة والتطبيق الميداني',
     'التحليل والنتائج والتوصيات',
-    'المنتج النهائي',
+    'المنتج النهائي للبحث',
     'العرض التقديمي'
   ];
   var TOOLS = [
@@ -133,7 +133,9 @@
      «academic» = البحث الأكاديمي الحر بالشكل القديم. */
   var SHAPES = {
     official: { label: 'استمارة المشروع البحثي' },
-    academic: { label: 'بحث أكاديمي حر' }
+    academic: { label: 'بحث أكاديمي حر' },
+    booklet: { label: 'كراسة العربي (توجيه البحيرة)' },
+    teacher: { label: 'ورقة المعلم (مقدمة · محتوى بمصادر · خاتمة)' }
   };
 
   function shapeDefaultFor(systemId) { return systemId === 'bac' ? 'official' : 'academic'; }
@@ -148,6 +150,20 @@
     return shapeMode() === 'official' && (el.system ? el.system.value : 'bac') === 'bac';
   }
 
+  /* كراسة العربي (توجيه اللغة العربية بالبحيرة) — سبعة أقسام بترتيبها. */
+  function bookletMode() { return shapeMode() === 'booklet'; }
+
+  /* ورقة المعلم: غلاف + مقدمة + محتوى بمصدر تحت كل فقرة + خاتمة + مراجع. */
+  function teacherMode() { return shapeMode() === 'teacher'; }
+
+  /* سويتش «مصدر تحت كل فقرة» — بيتحكم في سطر المصدر في كل الأوضاع. */
+  var LS_SRC_UNDER = 'mihbara.srcUnder';
+  function srcUnderEnabled() {
+    var v = store.get(LS_SRC_UNDER, null);
+    if (v === null || v === '') return true;
+    return v !== '0';
+  }
+
   /* نص زرار التنزيل من غير ما نلمس الأيقونة اللي جواه. */
   function setBtnLabel(btn, text) {
     if (!btn) return;
@@ -156,11 +172,38 @@
     }
   }
 
-  function syncShapeLabels(isOfficial) {
-    if (el.tabResearch) el.tabResearch.textContent = isOfficial ? 'الاستمارة' : 'البحث';
-    setBtnLabel(el.btnWordResearch, isOfficial ? 'نزّل الاستمارة (Word)' : 'نزّل البحث (Word)');
+  /* شريط اختيار الطالب في وضع «ورقة المعلم» (ملف لكل طالب أو ملف واحد للفريق). */
+  function syncTeacherBar(plan) {
+    var bar = $('teacherBar'), sel = $('teacherStudent');
+    if (!bar || !sel) return;
+    if (!teacherMode()) { bar.hidden = true; return; }
+    var team = officialTeam(plan);
+    sel.innerHTML = '';
+    var all = document.createElement('option');
+    all.value = ''; all.textContent = 'كل الفريق (ملف واحد)';
+    sel.appendChild(all);
+    team.forEach(function (st, i) {
+      var o = document.createElement('option');
+      o.value = String(i);
+      o.textContent = st.name || ('الطالب ' + (ORDINALS[i] || arNum(i + 1)));
+      sel.appendChild(o);
+    });
+    if (state.teacherStudent === undefined) state.teacherStudent = 0;
+    if (state.teacherStudent === '' || state.teacherStudent == null) sel.value = '';
+    else sel.value = String(Math.min(Number(state.teacherStudent), team.length - 1));
+    bar.hidden = false;
+  }
+
+  function syncShapeLabels(mode) {
+    var isOfficial = mode === 'official' || mode === true;
+    var isBooklet = mode === 'booklet';
+    var isTeacher = mode === 'teacher';
+    var tab = isOfficial ? 'الاستمارة' : (isBooklet ? 'الكراسة' : (isTeacher ? 'الورقة' : 'البحث'));
+    var word = isOfficial ? 'نزّل الاستمارة (Word)' : (isBooklet ? 'نزّل الكراسة (Word)' : (isTeacher ? 'نزّل الورقة (Word)' : 'نزّل البحث (Word)'));
+    if (el.tabResearch) el.tabResearch.textContent = tab;
+    setBtnLabel(el.btnWordResearch, word);
     var more = $('btnResearchMore');
-    if (more) more.setAttribute('aria-label', isOfficial ? 'صيغ تنزيل الاستمارة' : 'صيغ تنزيل البحث');
+    if (more) more.setAttribute('aria-label', 'صيغ تنزيل ' + tab);
   }
 
   function systemInfo() {
@@ -237,7 +280,7 @@
     system: $('system'), sysOther: $('sysOther'), sysOtherWrap: $('sysOtherWrap'), checkRulesWrap: $('checkRulesWrap'), checkRules: $('checkRules'),
     track: $('track'), trackWrap: $('trackWrap'),
     shape: $('shape'), shapeWrap: $('shapeWrap'),
-    subject: $('subject'), grade: $('grade'), pages: $('pages'), wordsTarget: $('wordsTarget'), lang: $('lang'),
+    subject: $('subject'), grade: $('grade'), pages: $('pages'), wordsTarget: $('wordsTarget'), lang: $('lang'), srcUnderToggle: $('srcUnderToggle'),
     steps: $('steps'), sheet: $('sheet'), sheetTitle: $('sheetTitle'), sheetMeta: $('sheetMeta'),
     sheetBody: $('sheetBody'), sheetTools: $('sheetTools'), emptyState: $('emptyState'), btnDemo: $('btnDemo'),
     btnWord: $('btnWord'), btnWordResearch: $('btnWordResearch'), shareConfirm: $('shareConfirm'),
@@ -253,7 +296,7 @@
     coverRank: $('coverRank'), coverEdu: $('coverEdu'), voltBlock: $('voltBlock'),
     tabForm: $('tabForm'), formPanel: $('formPanel'), formMeta: $('formMeta'), formSaveState: $('formSaveState'),
     fTitle: $('fTitle'), fSubject: $('fSubject'), fSupervisor: $('fSupervisor'), fTeamCount: $('fTeamCount'),
-    fSchool: $('fSchool'), fEdu: $('fEdu'), fStart: $('fStart'), fDue: $('fDue'), fMainQ: $('fMainQ'), fGroup: $('fGroup'),
+    fSchool: $('fSchool'), fEdu: $('fEdu'), fStart: $('fStart'), fDue: $('fDue'), fMainQ: $('fMainQ'), fGroup: $('fGroup'), fClass: $('fClass'),
     fReasons: $('fReasons'), fOutcomes: $('fOutcomes'), fSubQ: $('fSubQ'), fIndividual: $('fIndividual'),
     fTimeline: $('fTimeline'), fReviewNotes: $('fReviewNotes'), fReviewFixes: $('fReviewFixes'),
     btnFormReset: $('btnFormReset'), btnBundle: $('btnBundle'), btnSlides: $('btnSlides'),
@@ -557,7 +600,8 @@
           question: str(r && r.question),
           years: str(r && r.years),
           points: strs(r && r.points),
-          body: strs(r && r.body)
+          body: strs(r && r.body),
+          srcPicks: arr(r && r.srcPicks).map(function (x) { return Number(x) || 0; })
         };
       }).filter(function (r) { return r.title; }).slice(0, 5),
       methodology: {
@@ -722,6 +766,17 @@
     var list = plan.researches || [];
     if (!list.length) return plan;
     var tgt = wordTarget();
+    if (teacherMode()) {
+      setStep('expand', 'active');
+      for (var ti = 0; ti < list.length; ti++) {
+        setExpandNote('بنكتب زاوية ' + arNum(ti + 1) + ' من ' + arNum(list.length) + '…');
+        try { list[ti].body = await requestExpand(plan, list[ti], ti, meta, 380, false); }
+        catch (e) { if (window.console) console.warn('[مِحبرة] توسيع الزاوية فشل', e && e.userMessage); }
+      }
+      setStep('expand', 'done');
+      setExpandNote('الزوايا جاهزة');
+      return plan;
+    }
     /* بنستهدف التلت الأول من المدى مش نصه: صفحات الطلاب والجداول والعناوين
        بتضيف كلمات مش موجودة في نص الخطة، فالرقم النهائي بيطلع أعلى من الحساب ده. */
     var goal = Math.round(tgt.min + (tgt.max - tgt.min) * 0.35);
@@ -850,7 +905,7 @@
     if (cov.school) bits.push(cov.school);
     if (plan && plan.subjectKey) bits.push(subjectLabel(plan.subjectKey));
     if (plan && plan.grade) bits.push(plan.grade);
-    if (plan && plan.pages) bits.push(plan.pages + ' صفحة');
+    if (plan && plan.pages) bits.push(teacherMode() ? '٢–٣ صفحات محتوى' : (plan.pages + ' صفحة'));
     bits.forEach(function (b) { el.sheetMeta.appendChild(mk('span', null, b)); });
     if (plan && plan.demo) {
       var tag = mk('span', null, 'مثال للعرض');
@@ -1097,15 +1152,22 @@
   function paperTable(head, rows, cls) {
     var wrap = mk('div', 'pt-wrap');
     var tbl = mk('table', 'pt' + (cls ? ' ' + cls : ''));
-    var thead = document.createElement('thead');
-    var tr = document.createElement('tr');
-    head.forEach(function (h) { tr.appendChild(mk('th', null, h)); });
-    thead.appendChild(tr);
-    tbl.appendChild(thead);
+    if (head && head.length) {
+      var thead = document.createElement('thead');
+      var tr = document.createElement('tr');
+      head.forEach(function (h) { tr.appendChild(mk('th', null, h)); });
+      thead.appendChild(tr);
+      tbl.appendChild(thead);
+    }
     var tbody = document.createElement('tbody');
     rows.forEach(function (r) {
       var row = document.createElement('tr');
-      r.forEach(function (c) { row.appendChild(mk('td', null, c == null ? '' : c)); });
+      r.forEach(function (c) {
+        var td = document.createElement('td');
+        var lines = Array.isArray(c) ? c : String(c == null ? '' : c).split('\n');
+        lines.forEach(function (ln) { td.appendChild(mk('div', null, ln)); });
+        row.appendChild(td);
+      });
       tbody.appendChild(row);
     });
     tbl.appendChild(tbody);
@@ -1256,6 +1318,346 @@
     return wrap;
   }
 
+  /* جدول بيانات بخانتين في السطر، زي الاستمارة الرسمية:
+     كل صف إما [[عنوان, قيمة], [عنوان, قيمة]] أو [[عنوان, قيمة]] لوحده بيمتد. */
+  function kvPairsNode(rows) {
+    var wrap = mk('div', 'pt-wrap');
+    var tbl = mk('table', 'pt pt-kv pt-pairs');
+    var tb = document.createElement('tbody');
+    rows.forEach(function (r) {
+      var tr = document.createElement('tr');
+      if (r.length === 1) {
+        var k = mk('td', 'kv-k');
+        k.appendChild(mk('b', null, r[0][0]));
+        var v = mk('td', 'kv-v', r[0][1] == null ? '' : String(r[0][1]));
+        v.colSpan = 3;
+        tr.appendChild(k);
+        tr.appendChild(v);
+      } else {
+        r.forEach(function (c) {
+          var kk = mk('td', 'kv-k');
+          kk.appendChild(mk('b', null, c[0]));
+          tr.appendChild(kk);
+          tr.appendChild(mk('td', 'kv-v', c[1] == null ? '' : String(c[1])));
+        });
+      }
+      tb.appendChild(tr);
+    });
+    tbl.appendChild(tb);
+    wrap.appendChild(tbl);
+    return wrap;
+  }
+
+  /* سطور مسطّرة فاضية للكتابة اليدوية (ملاحظات المراجعة). */
+  function blankLines(n) {
+    var wrap = mk('div', 'pt-blank');
+    for (var i = 0; i < n; i++) wrap.appendChild(mk('div', 'blank-line'));
+    return wrap;
+  }
+
+  /* ---- ربط كل فقرة بمصدرها: الموديل بيختار رقم من المصادر الحقيقية بس ---- */
+  var SRC_PICK_SCHEMA = {
+    type: 'object',
+    properties: { picks: { type: 'array', items: { type: 'integer' } } },
+    required: ['picks']
+  };
+
+  function srcPickPrompt(srcItems, paras) {
+    var lines = ['المصادر المتاحة (أرقامها ثابتة):'];
+    srcItems.forEach(function (x, i) {
+      lines.push((i + 1) + '. ' + [x.title || '', x.site || x.domain || '', x.year || ''].filter(Boolean).join(' — '));
+    });
+    lines.push('', 'الفقرات:');
+    paras.forEach(function (t, i) { lines.push((i + 1) + '. ' + String(t).slice(0, 320)); });
+    lines.push('');
+    lines.push('لكل فقرة اختار رقم المصدر اللي بيسندها من القايمة اللي فوق. لو مفيش مصدر مناسب اكتب 0.');
+    lines.push('ممنوع تألف مصدر أو تكتب رقم مش موجود في القايمة. متكتبش أسماء مصادر في الرد.');
+    lines.push('رجّع JSON بس بالشكل ده: {"picks": [...]} بعدد عناصر = عدد الفقرات (' + paras.length + ').');
+    return lines.join('\n');
+  }
+
+  async function assignSourcesForResearch(r, srcItems) {
+    var paras = (r.body && r.body.length) ? r.body : (r.points || []);
+    if (!paras.length || !srcItems.length) { r.srcPicks = []; return; }
+    var payload = {
+      systemInstruction: { parts: [{ text: 'أنت محرر بحثي دقيق. بتربط كل فقرة بمصدرها من قايمة مصادر حقيقية، ومبتألفش مصادر ولا أرقام.' }] },
+      contents: [{ role: 'user', parts: [{ text: srcPickPrompt(srcItems, paras) }] }],
+      generationConfig: {
+        responseMimeType: 'application/json',
+        responseJsonSchema: SRC_PICK_SCHEMA,
+        maxOutputTokens: 2048,
+        thinkingConfig: { thinkingLevel: 'low' }
+      }
+    };
+    var data = await postGemini(payload, modelId());
+    var raw = extractJson(data);
+    var picks = (raw && Array.isArray(raw.picks)) ? raw.picks : [];
+    if (picks.length !== paras.length) throw new AppError('ترقيم المصادر مرجعش صح.');
+    r.srcPicks = picks.map(function (n) {
+      n = Number(n) || 0;
+      return (n >= 1 && n <= srcItems.length) ? n : 0;
+    });
+  }
+
+  async function assignAllSources(plan) {
+    var items = (state.sources && state.sources.items) || [];
+    if (!items.length) return false;
+    var changed = false;
+    var list = (plan && plan.researches) || [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].srcPicks && list[i].srcPicks.length) continue;
+      try { await assignSourcesForResearch(list[i], items); }
+      catch (e) {
+        list[i].srcPicks = [];   /* فشل الربط = سطور فاضية، مش مصادر عشوائية */
+        if (window.console) console.warn('[مِحبرة] ربط المصادر فشل', e && e.userMessage);
+      }
+      changed = true;
+    }
+    return changed;
+  }
+
+  /* ---- ورقة المعلم: موديل مشترك بين الشاشة والـWord ---- */
+  function teacherDocModel(plan) {
+    var f = currentFollowData() || {};
+    var cover = officialCover();
+    var team = officialTeamFrom(plan, f, cover);
+    var en = (el.lang && el.lang.value) === 'en';
+    var srcItems = ((state.sources && state.sources.items) || []).slice();
+    var pick = state.teacherStudent;
+    if (pick === undefined) pick = 0;   /* الافتراضي: ملف كل طالب لوحده */
+    var picks = (pick === '' || pick == null)
+      ? team.map(function (_, i) { return i; })
+      : [Math.max(0, Math.min(Number(pick) || 0, Math.max(team.length - 1, 0)))];
+    var T = en
+      ? { student: 'Student', klass: 'Class', supervisor: 'Supervisor', subject: 'Subject',
+          intro: 'Introduction', conc: 'Conclusion', refs: 'References', src: 'Source', school: '' }
+      : { student: 'الطالب', klass: 'الفصل', supervisor: 'المشرف', subject: 'المادة',
+          intro: 'المقدمة', conc: 'الخاتمة', refs: 'قائمة المصادر', src: 'المصدر', school: '' };
+    var docs = picks.map(function (realIdx) {
+      var st = team[realIdx] || {};
+      var r = (plan.researches || [])[realIdx] || {};
+      var content = (r.body && r.body.length) ? r.body.slice() : (r.points || []).slice();
+      if (!content.length) {
+        (plan.researches || []).forEach(function (x) { content = content.concat(x.points || []); });
+      }
+      /* الموديل بيختار رقم المصدر لكل فقرة من القايمة الحقيقية.
+         مفيش اختيار = سطر فاضي بالنقط. ممنوع أي مصدر مش من القايمة. */
+      var picks = (r.srcPicks && r.srcPicks.length) ? r.srcPicks : null;
+      var paras = content.map(function (p, k) {
+        var n = picks ? picks[k] : 0;
+        var src = (n >= 1 && srcItems[n - 1]) ? srcItems[n - 1] : null;
+        return { text: p, source: src, n: src ? n : 0 };
+      });
+      return {
+        student: st,
+        cover: {
+          title: f.title || plan.title || state.topic,
+          sub: st.subQ || plan.mainQuestion || '',
+          name: st.name || '',
+          klass: f.klass || '',
+          supervisor: f.supervisor || cover.supervisor || '',
+          subject: f.subject || subjectLabel(plan.subjectKey),
+          school: f.school || cover.school || ''
+        },
+        intro: (plan.introduction || []).slice(0, 2),
+        paras: paras,
+        conclusion: (plan.conclusion || []).slice(0, 3),
+        refs: srcItems.slice(0, 10)
+      };
+    });
+    return { en: en, T: T, docs: docs };
+  }
+
+  /* سطر المصدر: رقمه في قائمة المصادر + العنوان والجهة والسنة.
+     الـURL الكامل في قائمة المصادر، عشان السطر يفضل قصير ومايتقسمش على سطرين. */
+  function srcLineText(T, src, n) {
+    if (!src) return T.src + ': ' + FILL_LINE;
+    var bits = [src.title || '', src.site || src.domain || '', src.year ? String(src.year) : ''].filter(Boolean);
+    return T.src + ': ' + (n ? arNum(n) + ' — ' : '') + bits.join(' — ');
+  }
+
+  function teacherNodes(plan) {
+    var m = teacherDocModel(plan);
+    var T = m.T;
+    var showSrc = srcUnderEnabled();
+    var nodes = [];
+
+    m.docs.forEach(function (doc, di) {
+      /* الغلاف */
+      var cv = mk('div', 't-cover');
+      if (doc.cover.school) cv.appendChild(mk('p', 't-cover-school', doc.cover.school));
+      cv.appendChild(mk('h2', 't-cover-title', doc.cover.title || ''));
+      if (doc.cover.sub) cv.appendChild(mk('p', 't-cover-sub', doc.cover.sub));
+      cv.appendChild(mk('p', 't-cover-line', T.subject + ': ' + (doc.cover.subject || FILL_LINE)));
+      cv.appendChild(mk('p', 't-cover-line', T.student + ': ' + (doc.cover.name || FILL_LINE)));
+      cv.appendChild(mk('p', 't-cover-line', T.klass + ': ' + (doc.cover.klass || FILL_LINE)));
+      cv.appendChild(mk('p', 't-cover-line', T.supervisor + ': ' + (doc.cover.supervisor || FILL_LINE)));
+      var cvSec = mk('div', 'sec t-cover-sec');
+      cvSec.appendChild(cv);
+      cvSec.classList.add(di === 0 ? 'sec-first' : 'sec-break');
+      nodes.push(cvSec);
+
+      /* المقدمة */
+      var introBox = mk('div');
+      doc.intro.forEach(function (t) { introBox.appendChild(mk('p', 't-para', t)); });
+      nodes.push(sectionNode(null, T.intro, introBox));
+
+      /* المحتوى: فقرات + سطر مصدر تحت كل فقرة */
+      var bodyBox = mk('div');
+      doc.paras.forEach(function (p) {
+        bodyBox.appendChild(mk('p', 't-para', p.text));
+        if (showSrc) bodyBox.appendChild(mk('p', 't-src', srcLineText(T, p.source, p.n)));
+      });
+      nodes.push(sectionNode(null, '', bodyBox));
+
+      /* الخاتمة */
+      var concBox = mk('div');
+      doc.conclusion.forEach(function (t) { concBox.appendChild(mk('p', 't-para', t)); });
+      nodes.push(sectionNode(null, T.conc, concBox));
+
+      /* المراجع */
+      var refBox = mk('div');
+      if (doc.refs.length) {
+        var ol = mk('div', 't-refs');
+        doc.refs.forEach(function (it, k) {
+          ol.appendChild(mk('p', 't-ref', arNum(k + 1) + '. ' + apaEntry(it)));
+        });
+        refBox.appendChild(ol);
+      } else {
+        refBox.appendChild(mk('p', 't-para', FILL_LINE));
+      }
+      nodes.push(sectionNode(null, T.refs, refBox));
+    });
+    return nodes;
+  }
+
+  /* كراسة العربي: المراحل الست وأدوات البحث ومقياس العمل في كل جلسة. */
+  var BOOKLET_STAGES = [
+    { name: 'التهيئة وإعداد الخطة', measure: ['تحديد العنوان', 'تحديد الزاوية', 'الأهداف المنهجية', 'الموارد'] },
+    { name: 'جمع المادة العلمية', measure: ['جمع المصادر', 'تصنيف المعلومات وتوثيقها', 'إعداد المسودة'] },
+    { name: 'التغذية الراجعة والتطبيق', measure: ['مراجعة المسودة', 'تعديلها', 'استخدام الأدوات عند الحاجة'] },
+    { name: 'التحليل واستخراج النتائج', measure: ['تنظيم البيانات', 'تحليلها', 'استخراج النتائج والتوصيات'] },
+    { name: 'المنتج النهائي والتوثيق', measure: ['إعداد التقرير النهائي', 'مراجعته', 'توثيق مصادره'] },
+    { name: 'العرض التقديمي والتأمل', measure: ['إعداد العرض', 'توزيع الأدوار', 'التدرب على العرض', 'التأمل الذاتي'] }
+  ];
+  var BOOKLET_TOOLS = ['ملاحظة', 'تحليل وثائق ومصادر تاريخية', 'تحليل بيانات وإحصاءات', 'مقابلة', 'استبيان'];
+
+  function bookletNodes(plan) {
+    var f = currentFollowData() || {};
+    var cover = officialCover();
+    var team = officialTeam(plan);
+    var stages = officialStages(f, plan);
+    var srcAll = ((state.sources && state.sources.items) || []).slice();
+    var nodes = [];
+
+    /* ---- ١) بطاقة تعريف المجموعة البحثية ---- */
+    var s1 = mk('div');
+    s1.appendChild(mk('p', 'pt-note', 'كراسة المشروع البحثي — اللغة العربية — توجيه اللغة العربية بالبحيرة'));
+    s1.appendChild(kvTableNode([
+      ['اسم المدرسة', fillLine(f.school || cover.school)],
+      ['اسم المجموعة البحثية', fillLine(f.group)],
+      ['الفصل', fillLine(f.klass)],
+      ['عنوان البحث', fillLine(f.title || plan.title)],
+      ['السؤال البحثي الرئيسي', fillLine(f.mainQ || plan.mainQuestion)],
+      ['المعلم المشرف', fillLine(f.supervisor || cover.supervisor)]
+    ]));
+    nodes.push(sectionNode('١', 'بطاقة تعريف المجموعة البحثية', s1, 'كراسة البحيرة'));
+
+    team.forEach(function (st, i) {
+      var who = st.name || ('الطالب ' + (ORDINALS[i] || arNum(i + 1)));
+
+      /* ---- ٢) بطاقة تعريف الطالب والمشروع البحثي ---- */
+      var s2 = mk('div');
+      s2.appendChild(mk('p', 'pt-note', 'يحتفظ كل طالب بهذه الكراسة طوال فترة تنفيذ المشروع لتسجيل خطواته ومصادره وملاحظات جلسات الإشراف.'));
+      s2.appendChild(kvTableNode([
+        ['اسم الطالب', fillLine(st.name)],
+        ['الزاوية البحثية الفرعية', fillLine(st.subQ)]
+      ]));
+      var toolsBox = mk('div', 'pt-block');
+      toolsBox.appendChild(tableCaption(null, 'أدوات البحث'));
+      toolsBox.appendChild(mk('p', 'para', BOOKLET_TOOLS.map(function (t) {
+        return ((st.tools || []).indexOf(t) >= 0 ? '☑ ' : '☐ ') + t;
+      }).join('    ')));
+      s2.appendChild(toolsBox);
+      var sec2 = sectionNode('٢', 'بطاقة تعريف الطالب والمشروع البحثي', s2, who);
+      sec2.classList.add('sec-break');
+      nodes.push(sec2);
+
+      /* ---- ٣) سجل متابعة جلسات الإشراف الست ---- */
+      var s3 = mk('div');
+      s3.appendChild(mk('p', 'pt-note', 'يدون الطالب في كل جلسة ما أنجزه، وملاحظات المعلم الداعمة أو التعديلية، وما تم تنفيذه قبل الجلسة التالية.'));
+      s3.appendChild(paperTable(
+        ['الجلسة والمرحلة', 'مقياس العمل البحثي', 'ما أنجزه الطالب', 'ملاحظات المعلم', 'التعديلات المنفذة بعد المراجعة وتوقيع المعلم'],
+        BOOKLET_STAGES.map(function (sg, si) {
+          return [
+            ['الجلسة ' + (ORDINALS[si] || arNum(si + 1)), sg.name, 'التاريخ: ' + (stages[si].start || '')],
+            sg.measure.map(function (m, mi) { return (mi + 1) + '. ' + m; }),
+            '', '', ''
+          ];
+        }), 'pt-stages'));
+      s3.appendChild(mk('p', 'pt-note', 'تقييم المراحل: ٦ مراحل × ٢٠٪ = ١٠٠٪.'));
+      s3.appendChild(paperTable(['المرحلة', 'الوزن', 'الدرجة'],
+        BOOKLET_STAGES.map(function (sg) { return [sg.name, '٢٠٪', '']; }).concat([['الإجمالي', '١٠٠٪', '']]), 'pt-stages'));
+      var sec3 = sectionNode('٣', 'سجل متابعة جلسات الإشراف الست', s3, who);
+      sec3.classList.add('sec-break');
+      nodes.push(sec3);
+
+      /* ---- ٤) سجل توثيق المصادر والأدلة ---- */
+      var s4 = mk('div');
+      var rows4 = [];
+      var srcN = Math.max(8, srcAll.length);
+      for (var k4 = 0; k4 < srcN; k4++) {
+        var it = srcAll[k4];
+        rows4.push([
+          arNum(k4 + 1),
+          it ? fillLine(it.title) : '',
+          it ? fillLine(it.site || it.domain || '') : '',
+          it ? fillLine(String(it.year || '')) : '',
+          ''
+        ]);
+      }
+      s4.appendChild(paperTable(['م', 'اسم المصدر/الكتاب/الوثيقة', 'المؤلف/الجهة الناشرة', 'تاريخ النشر/الاطلاع', 'أهم المعلومات والأدلة المستخلصة'], rows4, 'pt-src-log'));
+      var sec4 = sectionNode('٤', 'سجل توثيق المصادر والأدلة', s4, who);
+      sec4.classList.add('sec-break');
+      nodes.push(sec4);
+
+      /* ---- ٥) سجل خطوات العمل والمسودات ---- */
+      var s5 = mk('div');
+      var rows5 = [];
+      for (var k5 = 0; k5 < 8; k5++) rows5.push(['', '', '', '']);
+      s5.appendChild(paperTable(['التاريخ', 'الخطوة أو النشاط المنفذ', 'النتيجة أو المعلومة', 'ملاحظات أو صعوبات'], rows5, 'pt-steps'));
+      var sec5 = sectionNode('٥', 'سجل خطوات العمل والمسودات الميدانية', s5, who);
+      sec5.classList.add('sec-break');
+      nodes.push(sec5);
+
+      /* ---- ٦) الإفصاح عن الأدوات الرقمية ---- */
+      var s6 = mk('div');
+      s6.appendChild(mk('p', 'para', 'هل تم استخدام أداة مساعدة؟        ☐ نعم        ☐ لا'));
+      s6.appendChild(paperTable(['اسم الأداة والغرض', 'كيفية التحقق من صحة المعلومات'],
+        (aiRowsRef() || []).map(function (r) {
+          return [fillLine(r.tool + (r.purpose ? ' — ' + r.purpose : '')), fillLine(r.check)];
+        }), 'pt-ai'));
+      var sec6 = sectionNode('٦', 'الإفصاح عن الأدوات الرقمية', s6, who);
+      sec6.classList.add('sec-break');
+      nodes.push(sec6);
+
+      /* ---- ٧) بطاقة التأمل الذاتي ---- */
+      var s7 = mk('div');
+      var refl = plan.reflection || {};
+      var skills = (refl.lessons || []).concat(refl.strengths || []);
+      s7.appendChild(subBlock('أهم المهارات والمعارف', skills.length ? listNode(skills) : blankLines(3)));
+      s7.appendChild(subBlock('أبرز الصعوبات وكيف تغلبت عليها', (refl.improvements || []).length ? listNode(refl.improvements) : blankLines(3)));
+      s7.appendChild(subBlock('تقييمي لدوري داخل الفريق وما سأطوره', blankLines(3)));
+      s7.appendChild(mk('p', 'pt-note', 'إقرار الطالب: أقر بأن هذا العمل من إعداد فريقنا، وأن كل مصدر تم توثيقه، وأن ما استُخدم من أدوات رقمية مذكور أعلاه.'));
+      s7.appendChild(kvTableNode([['توقيع الطالب', ''], ['اعتماد المعلم', '']]));
+      var sec7 = sectionNode('٧', 'بطاقة التأمل الذاتي', s7, who);
+      sec7.classList.add('sec-break');
+      nodes.push(sec7);
+    });
+
+    return nodes;
+  }
+
   function officialFormNodes(plan) {
     var f = currentFollowData() || {};
     var cover = officialCover();
@@ -1268,40 +1670,60 @@
     var withAi = aiFormEnabled();
     var nodes = [];
 
-    /* ---- ١) بيانات المشروع والفريق ---- */
+    /* ---- ١) بيانات المشروع والفريق — بنفس ترتيب الاستمارة الرسمية حقل بحقل ---- */
     var sec1 = mk('div');
-    sec1.appendChild(kvTableNode([
-      ['عنوان المشروع', fillLine(f.title || plan.title)],
-      ['المادة', fillLine(f.subject || subjectLabel(plan.subjectKey))],
-      ['الوحدة التعليمية', fillLine(plan.unit)],
-      ['المفاهيم المتضمنة', fillLine((plan.concepts || []).join(' · '))],
-      ['السؤال البحثي الرئيسي', fillLine(f.mainQ || plan.mainQuestion)],
-      ['الهدف العام من البحث', fillLine(plan.generalGoal)],
-      ['اسم المجموعة', fillLine(f.group)],
-      ['اسم المعلم / المشرف', fillLine(f.supervisor || cover.supervisor)],
-      ['عدد أعضاء الفريق', arNum(team.length) + ((team.length < 4 || team.length > 5) ? ' (الوزارة: ٤ إلى ٥ طلاب)' : '')],
-      ['المدرسة', fillLine(f.school || cover.school)],
-      ['الإدارة التعليمية', fillLine(f.edu || cover.edu)],
-      ['تاريخ بدء المشروع', fillLine(fmtDateOut(f.start))],
-      ['الموعد النهائي للتسليم', fillLine(fmtDateOut(f.due))]
+    sec1.appendChild(mk('p', 'pt-note', 'يتم إدخال بيانات هذا الجزء بشكل جماعي.'));
+    var schoolLine = [String(f.school || cover.school || '').trim(), String(f.edu || cover.edu || '').trim()]
+      .filter(Boolean).join(' — ');
+    sec1.appendChild(kvPairsNode([
+      [['المادة الدراسية', fillLine(f.subject || subjectLabel(plan.subjectKey))], ['عنوان المشروع', fillLine(f.title || plan.title)]],
+      [['السؤال البحثي الرئيسي', fillLine(f.mainQ || plan.mainQuestion)]]
     ]));
-    sec1.appendChild(mk('p', 'pt-note', 'المشروع البحثي بـ ١٥ درجة من المادة، والتقرير من ٣٠٠٠ إلى ٥٠٠٠ كلمة، وفريق من ٤ إلى ٥ طلاب.'));
+
     var reasons = pad5(f.reasons).map(function (x) { return fillLine(x); });
     var outcomes = pad5(f.outcomes).map(function (x) { return fillLine(x); });
+
     var rBox = mk('div', 'pt-block');
-    rBox.appendChild(tableCaption(null, 'سبب اختيار المجموعة للسؤال البحثي'));
-    rBox.appendChild(paperTable(['م', 'السبب'], reasons.map(function (t, i) { return [arNum(i + 1), t]; }), 'pt-list'));
+    rBox.appendChild(tableCaption(null, 'سبب اختيار المجموعة للسؤال:'));
+    rBox.appendChild(paperTable(null, reasons.map(function (t, i) { return [arNum(i + 1) + '.', t]; }), 'pt-list'));
     sec1.appendChild(rBox);
+
+    sec1.appendChild(kvPairsNode([
+      [['عدد أعضاء الفريق', arNum(team.length)], ['اسم المعلم/المشرف', fillLine(f.supervisor || cover.supervisor)]],
+      [['المدرسة والإدارة التعليمية', fillLine(schoolLine)]],
+      [['تاريخ بدء المشروع', fillLine(fmtDateOut(f.start))], ['الموعد النهائي للتسليم', fillLine(fmtDateOut(f.due))]]
+    ]));
+
     var oBox = mk('div', 'pt-block');
-    oBox.appendChild(tableCaption(null, 'صلة المشروع بالمقرر الدراسي ونواتج التعلم'));
-    oBox.appendChild(paperTable(['م', 'الربط بنواتج التعلم'], outcomes.map(function (t, i) { return [arNum(i + 1), t]; }), 'pt-list'));
+    oBox.appendChild(tableCaption(null, 'صلة المشروع بالمقرر الدراسي ونواتج التعلم:'));
+    oBox.appendChild(paperTable(null, outcomes.map(function (t, i) { return [arNum(i + 1) + '.', t]; }), 'pt-list'));
     sec1.appendChild(oBox);
+
     var dBox = mk('div', 'pt-block');
-    dBox.appendChild(tableCaption(null, 'الزوايا البحثية لكل طالب (توزيع الأسئلة الفرعية)'));
-    dBox.appendChild(paperTable(['م', 'اسم الطالب', 'الدور', 'السؤال الفرعي المسؤول عنه'], team.map(function (st, i) {
-      return [arNum(i + 1), fillLine(st.name), st.role, fillLine(st.subQ)];
-    }), 'pt-team'));
+    dBox.appendChild(tableCaption(null, 'توزيع الأسئلة الفرعية'));
+    var teamRows = [];
+    for (var ti = 0; ti < 5; ti++) {
+      var st5 = team[ti] || {};
+      teamRows.push([fillLine(st5.name), fillLine(st5.subQ)]);
+    }
+    dBox.appendChild(paperTable(['اسم الطالب', 'السؤال الفرعي'], teamRows, 'pt-team'));
     sec1.appendChild(dBox);
+
+    var gBox = mk('div', 'pt-block');
+    gBox.appendChild(tableCaption(null, 'والآن....اختاروا اسم مجموعتكم!'));
+    gBox.appendChild(kvTableNode([['اسم المجموعة', fillLine(f.group)]]));
+    sec1.appendChild(gBox);
+
+    /* حقول زيادة على الاستمارة الرسمية — بتتحط بعد حقولها كلها عشان الترتيب الرسمي ميتغيّرش */
+    var xBox = mk('div', 'pt-block');
+    xBox.appendChild(tableCaption(null, 'بيانات منهجية (زيادة على الاستمارة)'));
+    xBox.appendChild(kvTableNode([
+      ['الوحدة التعليمية', fillLine(plan.unit)],
+      ['المفاهيم المتضمنة', fillLine((plan.concepts || []).join(' · '))],
+      ['الهدف العام من البحث', fillLine(plan.generalGoal)]
+    ]));
+    sec1.appendChild(xBox);
+    sec1.appendChild(mk('p', 'pt-note', 'المشروع البحثي بـ ١٥ درجة من المادة، والتقرير من ٣٠٠٠ إلى ٥٠٠٠ كلمة، وفريق من ٤ إلى ٥ طلاب.'));
     nodes.push(sectionNode('١', 'بيانات المشروع والفريق', sec1, 'استمارة الوزارة'));
 
     /* ---- ٢) صفحة فردية لكل طالب ---- */
@@ -1309,23 +1731,30 @@
     nodes.push(sectionNode('٢', 'صفحات الطلاب وخطة كل طالب', head2, team.length + ' صفحات'));
     team.forEach(function (st, i) {
       var box = mk('div');
+      box.appendChild(mk('p', 'pt-note', 'يتم كتابة هذا الجزء بشكل فردي.'));
       box.appendChild(kvTableNode([
         ['اسم الطالب', fillLine(st.name)],
-        ['اسم المجموعة', fillLine(st.group)],
+        ['اسم المجموعة البحثية', fillLine(st.group)],
         ['السؤال البحثي الرئيسي', fillLine(f.mainQ || plan.mainQuestion)]
       ]));
-      box.appendChild(subBlock('المرحلة الأولى: التهيئة', kvTableNode([
-        ['السؤال الفرعي المسند إليه', fillLine(st.subQ)],
-        ['الأدوات التي يرغب في استخدامها', st.tools.length ? st.tools.join(' · ') : FILL_LINE],
+      var stageBox = mk('div', 'pt-block');
+      stageBox.appendChild(tableCaption(null, 'المرحلة الأولى: التهيئة واختيار خطة المشروع وإعداد خطة العمل'));
+      stageBox.appendChild(kvTableNode([
+        ['السؤال الفرعي المسئول عنه', fillLine(st.subQ)],
+        ['الأدوات التي أرغب في استخدامها في المشروع', st.tools.length ? st.tools.join(' · ') : FILL_LINE],
         ['مبررات اختيار الأدوات', fillLine(st.why)],
         ['العينة أو الفترة الزمنية', fillLine(st.sample)],
         ['المصادر الأولية المقترحة', fillLine(st.sources)],
-        ['التحديات المحتملة وطريقة التغلب عليها', fillLine(st.challenges)]
-      ])));
+        ['التحديات المحتملة', fillLine(st.challenges)]
+      ]));
+      stageBox.appendChild(mk('p', 'pt-note', 'الأدوات المتاحة: تجربة عملية في المعمل · استخدام مواقع المحاكاة · استبيان · تحليل بيانات · مقابلة / ملاحظة / تحليل وثائق / غيرها — وفي حالة اختيار أداة أخرى تُكتب في الفراغ.'));
+      box.appendChild(stageBox);
+
       var tlBox = mk('div', 'pt-block');
-      tlBox.appendChild(tableCaption(null, 'الخريطة الزمنية للمشروع — ٦ جلسات إشرافية على ٥ شهور (نوفمبر – مارس)'));
+      tlBox.appendChild(tableCaption(null, 'الخريطة الزمنية للمشروع'));
+      tlBox.appendChild(mk('p', 'pt-note', 'تُحدَّث الخريطة عند الحاجة، مع تسجيل تاريخ التسليم الفعلي وما تم إنجازه.'));
       tlBox.appendChild(paperTable(
-        ['المرحلة', 'المهام والأنشطة', 'حالة التنفيذ / ملاحظات', 'موعد البدء', 'موعد التسليم'],
+        ['المرحلة', 'المهام والأنشطة', 'حالة التنفيذ/ملاحظات', 'موعد البدء', 'موعد التسليم'],
         stages.map(function (sg, si) {
           return [arNum(si + 1) + '. ' + sg.name, fillLine(sg.tasks), sg.state || '', sg.start || '', sg.due || ''];
         }), 'pt-stages'));
@@ -1333,6 +1762,19 @@
       var sec = sectionNode(null, 'صفحة الطالب ' + (ORDINALS[i] || arNum(i + 1)) + (st.name ? ': ' + st.name : ''), box, st.role);
       sec.classList.add(i === 0 ? 'sec-first' : 'sec-break');
       nodes.push(sec);
+
+      /* صفحة ملاحظات الجلسة — زي الصفحة التالتة في الاستمارة الرسمية */
+      var nBox = mk('div');
+      nBox.appendChild(mk('p', 'pt-note', 'يقوم المعلم بالاستماع وإعطاء ملاحظات سواء داعمة أو للتعديل، ويدوّن الطالب الملاحظات:'));
+      nBox.appendChild(tableCaption(null, 'ملاحظات جلسة المراجعة الأولى:'));
+      nBox.appendChild(blankLines(7));
+      nBox.appendChild(mk('p', 'pt-note', 'قبل الجلسة الثانية يقوم الطالب بكتابة التالي:'));
+      nBox.appendChild(tableCaption(null, 'التعديلات التي أُجريت بعد المراجعة:'));
+      nBox.appendChild(blankLines(7));
+      nBox.appendChild(mk('p', 'pt-note', 'يقوم المعلم في بداية الجلسة التالية بمراجعة التعديلات مع الطالب للتأكد من القيام بها أو لمناقشة الطالب إذا كانت هناك مستجدات أخرى.'));
+      var nSec = sectionNode(null, 'ملاحظات المراجعة — ' + (st.name || ('الطالب ' + (ORDINALS[i] || arNum(i + 1)))), nBox);
+      nSec.classList.add('sec-break');
+      nodes.push(nSec);
     });
 
     /* ---- ٣) الفهرس وتوزيع الأسئلة الفرعية ---- */
@@ -1891,7 +2333,14 @@
     var researchNodes;
     if (officialMode()) {
       researchNodes = officialFormNodes(plan);
-      syncShapeLabels(true);
+      syncShapeLabels('official');
+    } else if (bookletMode()) {
+      researchNodes = bookletNodes(plan);
+      syncShapeLabels('booklet');
+    } else if (teacherMode()) {
+      researchNodes = teacherNodes(plan);
+      syncShapeLabels('teacher');
+      syncTeacherBar(plan);
     } else {
       var rFront = sectionNode(null, 'الفهرس', frontMatterNode());
       var r1 = sectionNode(1, PAPER_TOC[0], abstractNode(plan), 'Abstract');
@@ -1906,11 +2355,12 @@
       var r10 = sectionNode(10, PAPER_TOC[9], disclosureNode(), 'جدول ٣');
       r10.classList.add('sec-ai');
       researchNodes = [rFront, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10];
-      syncShapeLabels(false);
+      syncShapeLabels('academic');
     }
     researchNodes.forEach(function (n) { el.researchBody.appendChild(n); });
     researchNodes.forEach(function (n) { n.classList.add('on'); });
     if (el.tabResearch) el.tabResearch.hidden = false;
+    if (!teacherMode()) { var tb0 = $('teacherBar'); if (tb0) tb0.hidden = true; }
 
     setStep('read', 'done');
     setStep('question', 'active');
@@ -1946,6 +2396,12 @@
       state.sources = res;
       /* ورقة الاستمارة بتبني المراجع جوا الأقسام، فلما المصادر توصل بتتحدث. */
       if (officialMode()) refreshOfficialSheet();
+      /* ورقة المعلم: بعد ما المصادر توصل، بنسأل الموديل يختار مصدر كل فقرة، وبعدين بنعيد الرسم. */
+      if (teacherMode() && !state.readOnly && res && (res.items || []).length) {
+        assignAllSources(plan).then(function (changed) {
+          if (changed && state.plan === plan && teacherMode()) paint(plan, { sources: state.sources });
+        });
+      }
       return res;
     }).catch(function () {
       if (!preloaded) renderBothSources({ status: 'error', note: 'حصلت مشكلة وأنا بجيب المصادر. الخطة زي ما هي.' });
@@ -2355,7 +2811,9 @@
 
     var body = '';
     var subjLabel = subjectLabel(plan.subjectKey);
-    var docKind = model.docKind === 'official' ? 'official' : (model.docKind === 'plan' ? 'plan' : 'research');
+    var docKind = model.docKind === 'official' ? 'official'
+      : (model.docKind === 'booklet' ? 'booklet'
+      : (model.docKind === 'teacher' ? 'teacher' : (model.docKind === 'plan' ? 'plan' : 'research')));
 
     /* ---- ملف فردي لطالب واحد ---- */
     if (model.solo) {
@@ -2475,29 +2933,28 @@
       /* ---- ١) بيانات المشروع والفريق ---- */
       body += oH('١', 'بيانات المشروع والفريق', true);
       body += oKv([
+        ['المادة الدراسية', fillLine(oSubj)],
         ['عنوان المشروع', fillLine(of.title || plan.title)],
-        ['المادة', fillLine(oSubj)],
-        ['الوحدة التعليمية', fillLine(plan.unit)],
-        ['المفاهيم المتضمنة', fillLine((plan.concepts || []).join(' · '))],
-        ['السؤال البحثي الرئيسي', fillLine(of.mainQ || plan.mainQuestion)],
-        ['الهدف العام من البحث', fillLine(plan.generalGoal)],
-        ['اسم المجموعة', fillLine(of.group)],
-        ['اسم المعلم / المشرف', fillLine(of.supervisor || cover.supervisor)],
-        ['عدد أعضاء الفريق', arNum(team.length) + ((team.length < 4 || team.length > 5) ? ' (الوزارة: ٤ إلى ٥ طلاب)' : '')],
-        ['المدرسة', fillLine(of.school || cover.school)],
-        ['الإدارة التعليمية', fillLine(of.edu || cover.edu)],
+        ['السؤال البحثي الرئيسي', fillLine(of.mainQ || plan.mainQuestion)]
+      ]);
+
+      body += oSub('سبب اختيار المجموعة للسؤال:');
+      body += table(pad5(of.reasons).map(function (t, i) {
+        return [{ text: arNum(i + 1) + '.', bold: true, align: 'center' }, { text: fillLine(t) }];
+      }), [8, 92]);
+
+      body += oKv([
+        ['عدد أعضاء الفريق', arNum(team.length)],
+        ['اسم المعلم/المشرف', fillLine(of.supervisor || cover.supervisor)],
+        ['المدرسة والإدارة التعليمية', fillLine([String(of.school || cover.school || '').trim(), String(of.edu || cover.edu || '').trim()].filter(Boolean).join(' — '))],
         ['تاريخ بدء المشروع', fillLine(fmtDateOut(of.start))],
         ['الموعد النهائي للتسليم', fillLine(fmtDateOut(of.due))]
       ]);
 
       body += para('المشروع البحثي بـ ١٥ درجة من المادة، والتقرير من ٣٠٠٠ إلى ٥٠٠٠ كلمة، وفريق من ٤ إلى ٥ طلاب.',
         { size: 22, color: '777777', after: 160 });
-      body += oSub('سبب اختيار المجموعة للسؤال البحثي');
-      body += table(pad5(of.reasons).map(function (t, i) {
-        return [{ text: arNum(i + 1) + '.', bold: true, align: 'center' }, { text: fillLine(t) }];
-      }), [8, 92]);
 
-      body += oSub('صلة المشروع بالمقرر الدراسي ونواتج التعلم');
+      body += oSub('صلة المشروع بالمقرر الدراسي ونواتج التعلم:');
       body += table(pad5(of.outcomes).map(function (t, i) {
         return [{ text: arNum(i + 1) + '.', bold: true, align: 'center' }, { text: fillLine(t) }];
       }), [8, 92]);
@@ -2830,6 +3287,181 @@
     }
 
     /* ============ ملف الخطة ============ */
+    /* ============ ورقة المعلم ============ */
+    if (docKind === 'teacher') {
+      var tm = teacherDocModel(plan);
+      var TT = tm.T;
+      var showSrcD = srcUnderEnabled();
+      tm.docs.forEach(function (doc, di) {
+        body += para(doc.cover.school || '', { size: 24, align: 'center', color: '555555', after: 60, pageBreakBefore: di > 0 });
+        body += para(doc.cover.title || '', { size: 40, bold: true, align: 'center', after: 140, line: 340 });
+        if (doc.cover.sub) body += para(doc.cover.sub, { size: 30, align: 'center', after: 240, line: 320 });
+        body += para(TT.subject + ': ' + (doc.cover.subject || FILL_LINE), { size: 26, align: 'center', after: 60 });
+        body += para(TT.student + ': ' + (doc.cover.name || FILL_LINE), { size: 26, align: 'center', after: 60 });
+        body += para(TT.klass + ': ' + (doc.cover.klass || FILL_LINE), { size: 26, align: 'center', after: 60 });
+        body += para(TT.supervisor + ': ' + (doc.cover.supervisor || FILL_LINE), { size: 26, align: 'center', after: 140 });
+
+        body += para(TT.intro, { size: 28, bold: true, pageBreakBefore: true, after: 140, keepNext: true, color: '33302B' });
+        doc.intro.forEach(function (t) { body += para(t, { size: 28, after: 140, line: 360 }); });
+
+        doc.paras.forEach(function (pp) {
+          body += para(pp.text, { size: 28, after: 110, line: 360 });
+          if (showSrcD) body += para(srcLineText(TT, pp.source, pp.n), { size: 24, color: '5F5F5F', after: 220, line: 300 });
+        });
+
+        body += para(TT.conc, { size: 28, bold: true, before: 220, after: 140, keepNext: true, color: '33302B' });
+        doc.conclusion.forEach(function (t) { body += para(t, { size: 28, after: 140, line: 360 }); });
+
+        body += para(TT.refs, { size: 28, bold: true, pageBreakBefore: true, after: 140, keepNext: true, color: '33302B' });
+        if (doc.refs.length) {
+          doc.refs.forEach(function (it, k) { body += para(arNum(k + 1) + '.  ' + apaEntry(it), { size: 24, after: 80, line: 320 }); });
+        } else {
+          body += para(FILL_LINE, { size: 24, after: 80 });
+        }
+      });
+    }
+
+    /* ============ كراسة العربي (توجيه اللغة العربية بالبحيرة) ============ */
+    if (docKind === 'booklet') {
+      /* مساعدات محلية: oH/oSub/oKv معرّفين جوه بلوك الاستمارة، فمش متاحين هنا. */
+      function bH(num, title, brk) {
+        return para(num + '.  ' + title, {
+          size: 32, bold: true, after: 160, before: brk ? 0 : 260,
+          pageBreakBefore: !!brk, keepNext: true, color: '7A2E22'
+        });
+      }
+      function bSub(t) {
+        return para(t, { size: 26, bold: true, before: 160, after: 90, keepNext: true, color: '33302B' });
+      }
+      function bKv(rows, size) {
+        return table(rows.map(function (r) {
+          return [
+            { text: r[0], bold: true, shade: true, align: 'both', size: size },
+            { text: r[1] == null ? '' : String(r[1]), size: size }
+          ];
+        }), [32, 68]);
+      }
+      var bf = model.form || {};
+      var bCover = model.cover || {};
+      var bTeam = officialTeamFrom(plan, bf, bCover);
+      var bSrc = ((model.sources && model.sources.items) || []).slice();
+      var bStages = BOOKLET_STAGES.map(function (sg, i) {
+        var st0 = (bf.stages || [])[i] || {};
+        return { name: sg.name, measure: sg.measure, date: fmtDateOut(st0.start) };
+      });
+
+      body += bH('١', 'بطاقة تعريف المجموعة البحثية', true);
+      body += para('كراسة المشروع البحثي — اللغة العربية — توجيه اللغة العربية بالبحيرة', { size: 22, color: '555555', after: 160 });
+      body += bKv([
+        ['اسم المدرسة', fillLine(bf.school || bCover.school)],
+        ['اسم المجموعة البحثية', fillLine(bf.group)],
+        ['الفصل', fillLine(bf.klass)],
+        ['عنوان البحث', fillLine(bf.title || plan.title)],
+        ['السؤال البحثي الرئيسي', fillLine(bf.mainQ || plan.mainQuestion)],
+        ['المعلم المشرف', fillLine(bf.supervisor || bCover.supervisor)]
+      ], 26);
+
+      bTeam.forEach(function (st, i) {
+        body += bH('٢', 'بطاقة تعريف الطالب والمشروع البحثي', true);
+        body += bKv([
+          ['اسم الطالب', fillLine(st.name)],
+          ['الزاوية البحثية الفرعية', fillLine(st.subQ)],
+          ['أدوات البحث', BOOKLET_TOOLS.map(function (t) {
+            return ((st.tools || []).indexOf(t) >= 0 ? '☑ ' : '☐ ') + t;
+          }).join('   ')]
+        ], 24);
+
+        body += bH('٣', 'سجل متابعة جلسات الإشراف الست', true);
+        body += para('يدون الطالب في كل جلسة ما أنجزه، وملاحظات المعلم الداعمة أو التعديلية، وما تم تنفيذه قبل الجلسة التالية.',
+          { size: 22, color: '777777', after: 120 });
+        body += table([[
+          { text: 'الجلسة والمرحلة', bold: true, shade: true, align: 'center', size: 20 },
+          { text: 'مقياس العمل البحثي', bold: true, shade: true, align: 'center', size: 20 },
+          { text: 'ما أنجزه الطالب', bold: true, shade: true, align: 'center', size: 20 },
+          { text: 'ملاحظات المعلم', bold: true, shade: true, align: 'center', size: 20 },
+          { text: 'التعديلات المنفذة بعد المراجعة وتوقيع المعلم', bold: true, shade: true, align: 'center', size: 20 }
+        ]].concat(bStages.map(function (sg, si) {
+          return [
+            { text: 'الجلسة ' + (ORDINALS[si] || arNum(si + 1)) + ' — ' + sg.name + (sg.date ? ' — ' + sg.date : ''), size: 20 },
+            { text: sg.measure.map(function (m, mi) { return (mi + 1) + '. ' + m; }).join('  '), size: 20 },
+            { text: '', size: 20 },
+            { text: '', size: 20 },
+            { text: '', size: 20 }
+          ];
+        })), [20, 26, 18, 16, 20]);
+
+        body += para('تقييم المراحل: ٦ مراحل × ٢٠٪ = ١٠٠٪', { size: 22, color: '777777', before: 140, after: 60 });
+        body += table([[
+          { text: 'المرحلة', bold: true, shade: true, align: 'center', size: 20 },
+          { text: 'الوزن', bold: true, shade: true, align: 'center', size: 20 },
+          { text: 'الدرجة', bold: true, shade: true, align: 'center', size: 20 }
+        ]].concat(BOOKLET_STAGES.map(function (sg) {
+          return [{ text: sg.name, size: 20 }, { text: '٢٠٪', align: 'center', size: 20 }, { text: '', size: 20 }];
+        })).concat([[
+          { text: 'الإجمالي', bold: true, size: 20 },
+          { text: '١٠٠٪', align: 'center', size: 20 },
+          { text: '', size: 20 }
+        ]]), [50, 20, 30]);
+
+        body += bH('٤', 'سجل توثيق المصادر والأدلة', true);
+        var rows4 = [];
+        var n4 = Math.max(8, bSrc.length);
+        for (var k4 = 0; k4 < n4; k4++) {
+          var it4 = bSrc[k4];
+          rows4.push([
+            { text: arNum(k4 + 1), align: 'center', size: 20 },
+            { text: it4 ? fillLine(it4.title) : '', size: 20 },
+            { text: it4 ? fillLine(it4.site || it4.domain || '') : '', size: 20 },
+            { text: it4 ? fillLine(String(it4.year || '')) : '', align: 'center', size: 20 },
+            { text: '', size: 20 }
+          ]);
+        }
+        body += table([[
+          { text: 'م', bold: true, shade: true, align: 'center', size: 20 },
+          { text: 'اسم المصدر/الكتاب/الوثيقة', bold: true, shade: true, align: 'center', size: 20 },
+          { text: 'المؤلف/الجهة الناشرة', bold: true, shade: true, align: 'center', size: 20 },
+          { text: 'تاريخ النشر/الاطلاع', bold: true, shade: true, align: 'center', size: 20 },
+          { text: 'أهم المعلومات والأدلة المستخلصة', bold: true, shade: true, align: 'center', size: 20 }
+        ]].concat(rows4), [7, 28, 22, 15, 28]);
+
+        body += bH('٥', 'سجل خطوات العمل والمسودات الميدانية', true);
+        var rows5 = [];
+        for (var k5 = 0; k5 < 8; k5++) rows5.push([{ text: '' }, { text: '' }, { text: '' }, { text: '' }]);
+        body += table([[
+          { text: 'التاريخ', bold: true, shade: true, align: 'center', size: 20 },
+          { text: 'الخطوة أو النشاط المنفذ', bold: true, shade: true, align: 'center', size: 20 },
+          { text: 'النتيجة أو المعلومة', bold: true, shade: true, align: 'center', size: 20 },
+          { text: 'ملاحظات أو صعوبات', bold: true, shade: true, align: 'center', size: 20 }
+        ]].concat(rows5), [16, 34, 28, 22]);
+
+        body += bH('٦', 'الإفصاح عن الأدوات الرقمية', true);
+        body += para('هل تم استخدام أداة مساعدة؟    ☐ نعم    ☐ لا', { size: 26, after: 140 });
+        var aiRowsB = normalizeAiRows((bf.aiRows && bf.aiRows.length) ? bf.aiRows : defaultAiRows());
+        body += table([[
+          { text: 'اسم الأداة والغرض', bold: true, shade: true, align: 'center', size: 20 },
+          { text: 'كيفية التحقق من صحة المعلومات', bold: true, shade: true, align: 'center', size: 20 }
+        ]].concat(aiRowsB.map(function (r) {
+          return [
+            { text: fillLine(r.tool + (r.purpose ? ' — ' + r.purpose : '')), size: 20 },
+            { text: fillLine(r.check), size: 20 }
+          ];
+        })), [55, 45]);
+
+        body += bH('٧', 'بطاقة التأمل الذاتي', true);
+        var reflB = plan.reflection || {};
+        var skillsB = (reflB.lessons || []).concat(reflB.strengths || []);
+        body += bSub('أهم المهارات والمعارف');
+        body += pList(skillsB.length ? skillsB : ['……………………………………']);
+        body += bSub('أبرز الصعوبات وكيف تغلبت عليها');
+        body += pList((reflB.improvements || []).length ? reflB.improvements : ['……………………………………']);
+        body += bSub('تقييمي لدوري داخل الفريق وما سأطوره');
+        body += pList(['……………………………………', '……………………………………']);
+        body += para('إقرار الطالب: أقر بأن هذا العمل من إعداد فريقنا، وأن كل مصدر تم توثيقه، وأن ما استُخدم من أدوات رقمية مذكور أعلاه.',
+          { size: 24, after: 160 });
+        body += bKv([['توقيع الطالب', ''], ['اعتماد المعلم', '']], 26);
+      });
+    }
+
     if (docKind === 'plan') {
     body += para('خطة البحث', { size: 40, bold: true, align: 'center', after: 80, pageBreakBefore: true, keepNext: true });
     body += para('توزيع الشغل على الفريق قبل الكتابة', { size: 24, align: 'center', after: 280, color: '6B6459' });
@@ -3263,20 +3895,26 @@
     kind = kind === 'research' ? 'research' : 'plan';
     if (!state.plan) { toast('ابني خطة الأول.', true); return; }
     var official = kind === 'research' && officialMode();
+    var booklet = kind === 'research' && bookletMode();
+    var teacher = kind === 'research' && teacherMode();
     if (kind === 'research' && (!state.sources || !(state.sources.items || []).length)) {
       toast('المراجع لسه بتتجمع. استنى ثانية وجرّب تاني لو عايزها في ملف البحث.');
     }
     try {
-      var model = { plan: ensurePlanShape(state.plan), cover: coverData(), sources: state.sources, form: null, docKind: official ? 'official' : kind, lang: (el.lang && el.lang.value) || 'ar' };
+      var model = { plan: ensurePlanShape(state.plan), cover: coverData(), sources: state.sources, form: null, docKind: official ? 'official' : (booklet ? 'booklet' : (teacher ? 'teacher' : kind)), lang: (el.lang && el.lang.value) || 'ar' };
       try { model.form = readFollow(); } catch (e) { model.form = state.follow || null; }
       var blob = buildDocxBlob(model);
-      var label = official ? 'استمارة' : (kind === 'research' ? 'بحث' : 'خطة');
+      var label = official ? 'استمارة' : (booklet ? 'كراسة' : (teacher ? 'ورقة' : (kind === 'research' ? 'بحث' : 'خطة')));
       downloadBlob(blob, 'مِحبرة - ' + label + ' - ' + safeFileName(state.plan.title) + '.docx');
       toast(official
         ? 'ملف الاستمارة بينزل — غلاف، بيانات الفريق، صفحة لكل طالب، والأقسام الخمسة.'
-        : (kind === 'research'
+        : (booklet
+          ? 'ملف الكراسة بينزل — بطاقة المجموعة، وسبعة أقسام لكل طالب.'
+          : (teacher
+          ? 'ملف الورقة بينزل — غلاف، مقدمة، محتوى بمصادر، خاتمة، ومراجع.'
+          : (kind === 'research'
           ? 'ملف البحث بينزل — فيه الهيكل الكامل والجداول والاستمارة في الآخر.'
-          : 'ملف الخطة بينزل — السؤال والأبحاث الخمسة والمصادر والخريطة الزمنية.'));
+          : 'ملف الخطة بينزل — السؤال والأبحاث الخمسة والمصادر والخريطة الزمنية.'))));
     } catch (e) {
       if (window.console) console.error('mihbara docx', e);
       toast('مقدرتش أعمل ملف الـWord. جرّب تاني.', true);
@@ -3295,6 +3933,8 @@
 
   var PFS = {
     body:   { f: '400 15px "Amiri", serif', fB: '700 15px "Amiri", serif', lh: 30, c: '#141414' },
+    tBody:  { f: '400 19px "Amiri", serif', fB: '700 19px "Amiri", serif', lh: 38, c: '#141414' },
+    tSrc:   { f: '400 16px "IBM Plex Sans Arabic", sans-serif', lh: 30, c: '#5f5f5f' },
     lead:   { f: '400 15.5px "Amiri", serif', fB: '700 15.5px "Amiri", serif', lh: 31, c: '#101010' },
     h1:     { f: '700 23px "Amiri", serif', lh: 40, c: '#0d0d0d' },
     h2:     { f: '600 14px "IBM Plex Sans Arabic", sans-serif', lh: 28, c: '#171717' },
@@ -4270,6 +4910,8 @@
       out.push({ t: 'p', runs: runsOf(el) });
       return;
     }
+    if (hasCls(el, 't-src')) { out.push({ t: 'note', runs: runsOf(el), tsrc: true }); return; }
+    if (hasCls(el, 't-para')) { out.push({ t: 'p', runs: runsOf(el), tpara: true }); return; }
     if (hasCls(el, 'pt-note')) { out.push({ t: 'note', runs: runsOf(el) }); return; }
     if (hasCls(el, 'pt-cap')) { out.push({ t: 'note', runs: runsOf(el), cap: true }); return; }
     if (el.tagName === 'P') { out.push({ t: 'p', runs: runsOf(el) }); return; }
@@ -4363,10 +5005,10 @@
         case 'h1': doc.h1(b.num, b.title, b.tag); break;
         case 'pagebreak': doc.newPage(); break;
         case 'h2': doc.h2(b.text); break;
-        case 'p': doc.par(b.runs, PFS.body, { after: 8 }); break;
+        case 'p': doc.par(b.runs, b.tpara ? PFS.tBody : PFS.body, { after: 8 }); break;
         case 'abstract': doc.abstractBox(b.runs); break;
         case 'quote': doc.quoteBox(b.runs); break;
-        case 'note': doc.par(b.runs, PFS.tiny, { before: 4, after: 8 }); break;
+        case 'note': doc.par(b.runs, b.tsrc ? PFS.tSrc : PFS.tiny, { before: 4, after: 8 }); break;
         case 'li': doc.item(b.runs, { marker: b.marker || '•' }); break;
         case 'toc': doc.toc(b.rows); doc.y += 8; break;
         case 'table': doc.table(b.spec, b.caption); break;
@@ -4578,6 +5220,7 @@
     function make(pageMap) {
       var doc = new Doc({ title: plan.title || state.topic || '', pageMap: pageMap || null });
       if (official) drawOfficialCover(doc, plan);
+      else if (kind === 'research' && teacherMode()) { /* الغلاف أول قسم في الورقة */ }
       else drawCover(doc, plan);
       doc.newPage();
       renderBlocks(doc, docBlocks(kind));
@@ -4596,7 +5239,7 @@
     if (!state.plan) { toast('ابني خطة الأول.', true); return; }
     if (exporting) { toast('التصدير شغّال… استنى ثانية.'); return; }
     exporting = true;
-    var label = kind === 'research' ? (officialMode() ? 'استمارة' : 'بحث') : 'خطة';
+    var label = kind === 'research' ? (officialMode() ? 'استمارة' : (bookletMode() ? 'كراسة' : (teacherMode() ? 'ورقة' : 'بحث'))) : 'خطة';
     let base = 'مِحبرة - ' + label + ' - ' + safeFileName(state.plan.title);
     var isPdf = fmt === 'pdf';
     toast(isPdf ? 'بنجهّز ملف الـPDF…' : 'بنجهّز صور الصفحات…');
@@ -4694,6 +5337,8 @@
   var WORD_TARGET_DEFAULT = '3000-5000';
 
   function wordTarget() {
+    /* ورقة المعلم ٢–٣ صفحات محتوى، مش ٣٠٠٠–٥٠٠٠ كلمة. */
+    if (teacherMode()) return { min: 500, max: 900, key: 'teacher' };
     var v = el.wordsTarget ? String(el.wordsTarget.value || '') : '';
     return {
       min: (WORD_TARGETS[v] || WORD_TARGETS[WORD_TARGET_DEFAULT])[0],
@@ -4855,14 +5500,14 @@
     var sys = systemInfo();
     if (el.sysOtherWrap) el.sysOtherWrap.hidden = sys.id !== 'other';
     if (el.checkRulesWrap) el.checkRulesWrap.hidden = !!(sys.known && sys.rules);
-    syncShapeLabels(officialMode());
+    syncShapeLabels(shapeMode());
   }
   el.system.addEventListener('change', function () {
     syncSystemFields();
     syncTrackField(false);
     /* شكل المخرج الافتراضي بيتحدد من النظام: بكالوريا = استمارة الوزارة، غيرها = بحث أكاديمي. */
     if (el.shape) el.shape.value = shapeDefaultFor(systemInfo().id);
-    syncShapeLabels(officialMode());
+    syncShapeLabels(shapeMode());
     persistForm();
   });
   if (el.track) el.track.addEventListener('change', function () {
@@ -4870,9 +5515,14 @@
     persistForm();
   });
   if (el.sysOther) el.sysOther.addEventListener('input', persistForm);
+  var teacherSel = $('teacherStudent');
+  if (teacherSel) teacherSel.addEventListener('change', function () {
+    state.teacherStudent = teacherSel.value === '' ? '' : Number(teacherSel.value);
+    if (state.plan && teacherMode()) paint(state.plan, { sources: state.sources });
+  });
   if (el.shape) el.shape.addEventListener('change', function () {
     persistForm();
-    syncShapeLabels(officialMode());
+    syncShapeLabels(shapeMode());
     if (state.plan && !state.readOnly) paint(state.plan, { sources: state.sources });
   });
 
@@ -4984,6 +5634,7 @@
     el.tavilyKey.value = tavilyKey();
     el.model.value = modelId();
     if (el.aiFormToggle) el.aiFormToggle.checked = aiFormEnabled();
+    if (el.srcUnderToggle) el.srcUnderToggle.checked = srcUnderEnabled();
     var c = coverData();
     el.coverStudent.value = c.student;
     el.coverCount.value = c.count || '1';
@@ -5012,7 +5663,9 @@
     if (t) store.set(LS_TAVILY, t); else store.del(LS_TAVILY);
     store.set(LS_MODEL, el.model.value);
     store.set(LS_AI_FORM, (el.aiFormToggle && el.aiFormToggle.checked) ? '1' : '0');
+    store.set(LS_SRC_UNDER, (el.srcUnderToggle && el.srcUnderToggle.checked) ? '1' : '0');
     applyAiFormClass();
+    if (state.plan && teacherMode()) paint(state.plan, { sources: state.sources });
     store.set(LS_COVER, JSON.stringify({
       student: el.coverStudent.value.trim(),
       count: el.coverCount.value.trim() || '1',
@@ -6228,6 +6881,7 @@
       title: plan.title || state.topic || '',
       subject: subjectLabel(plan.subjectKey || el.subject.value),
       supervisor: cover.supervisor,
+      klass: '',
       teamCount: String(teamN),
       school: cover.school,
       edu: cover.edu || '',
@@ -6282,6 +6936,7 @@
     el.fTeamCount.value = data.teamCount;
     el.fSchool.value = data.school;
     el.fEdu.value = data.edu;
+    if (el.fClass) el.fClass.value = data.klass || '';
     el.fStart.value = data.start;
     el.fDue.value = data.due;
     el.fMainQ.value = data.mainQ;
@@ -6462,6 +7117,7 @@
     data.teamCount = el.fTeamCount.value.trim() || '1';
     data.school = el.fSchool.value.trim();
     data.edu = el.fEdu.value.trim();
+    data.klass = el.fClass ? el.fClass.value.trim() : (data.klass || '');
     data.start = el.fStart.value;
     data.due = el.fDue.value;
     data.mainQ = el.fMainQ.value.trim();
