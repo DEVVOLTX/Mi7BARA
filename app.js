@@ -47,6 +47,12 @@
   // مفتاح واحد للبراندنج في الطباعة/الـPDF: true = كارت VoltHub والفوتر بيظهروا، false = بيختفوا (الشاشة زي ما هي).
   var VOLT_PRINT = true;
 
+  /* سقف خرج الموديل: Gemini 4 Hydrogen بياخد 65,536 توكن في النداء العادي،
+     وتوكنز التفكير بتتحسب من نفس السقف. عشان كده بننزّل مستوى التفكير لـ low
+     في نداءات توليد النص، والباقي كله بيتساب للنص نفسه. */
+  var MAX_OUT_TOKENS = 65536;
+  var EXPAND_TOKENS = 4096;
+
   /* مفيش أي قيمة افتراضية هنا: اسم الطالب والمشرف والمدرسة والإدارة والعام الدراسي
      كلهم فاضيين، والمستخدم هو اللي بيكتبهم. */
   var COVER_DEFAULTS = {
@@ -231,7 +237,7 @@
     system: $('system'), sysOther: $('sysOther'), sysOtherWrap: $('sysOtherWrap'), checkRulesWrap: $('checkRulesWrap'), checkRules: $('checkRules'),
     track: $('track'), trackWrap: $('trackWrap'),
     shape: $('shape'), shapeWrap: $('shapeWrap'),
-    subject: $('subject'), grade: $('grade'), pages: $('pages'), lang: $('lang'),
+    subject: $('subject'), grade: $('grade'), pages: $('pages'), wordsTarget: $('wordsTarget'), lang: $('lang'),
     steps: $('steps'), sheet: $('sheet'), sheetTitle: $('sheetTitle'), sheetMeta: $('sheetMeta'),
     sheetBody: $('sheetBody'), sheetTools: $('sheetTools'), emptyState: $('emptyState'), btnDemo: $('btnDemo'),
     btnWord: $('btnWord'), btnWordResearch: $('btnWordResearch'), shareConfirm: $('shareConfirm'),
@@ -434,6 +440,10 @@
         },
         required: ['lessons', 'strengths', 'improvements']
       },
+      unit: { type: 'string', description: 'الوحدة التعليمية من منهج المادة اللي الموضوع تابع لها' },
+      concepts: { type: 'array', items: { type: 'string' }, description: '3 إلى 6 مفاهيم أساسية متضمنة في الموضوع' },
+      generalGoal: { type: 'string', description: 'الهدف العام من البحث في جملة واحدة تبدأ بـ يهدف البحث إلى' },
+      curves: { type: 'array', items: { type: 'string' }, description: '3 إلى 4 نقاط قراءة منحنيات: اتجاه المتغير وتفسيره من غير أرقام مخترعة' },
       keywords: { type: 'array', items: { type: 'string' }, description: '2 إلى 4 مصطلحات قصيرة' },
       searchQueries: { type: 'array', items: { type: 'string' }, description: 'استعلامات بحث قصيرة' },
       timeline: {
@@ -448,7 +458,7 @@
         }
       }
     },
-    required: ['title', 'mainQuestion', 'abstract', 'introduction', 'problem', 'questions', 'researches', 'methodology', 'results', 'conclusion', 'recommendations', 'timeline', 'searchQueries']
+    required: ['title', 'mainQuestion', 'abstract', 'introduction', 'problem', 'questions', 'researches', 'methodology', 'results', 'conclusion', 'recommendations', 'timeline', 'searchQueries', 'unit', 'concepts', 'generalGoal', 'curves']
   };
 
   function upperTypes(node) {
@@ -472,13 +482,17 @@
       '- abstract: ملخص من 3 إلى 5 جمل: المشكلة، الطريقة، أهم نتيجة، التوصية.',
       '- problem: مشكلة البحث في جملتين. importance: من 2 إلى 4 نقاط.',
       '- questions: من 3 إلى 5 أسئلة فرعية. objectives: من 3 إلى 5 أهداف تبدأ بفعل. hypotheses: من 2 إلى 4 فرضيات.',
-      '- researches: خمسة محاور بالظبط (مش أقل ولا أكتر)، كل واحد لطالب مختلف، وكل واحد: عنوان + سؤال فرعي + مدى زمني + 4 إلى 5 نقاط تغطي صفحتين كتابة.',
+      '- researches: خمسة محاور بالظبط (مش أقل ولا أكتر)، كل واحد لطالب مختلف، وكل واحد: عنوان + سؤال فرعي + مدى زمني + 4 إلى 5 نقاط مختصرة (سطر أو سطرين للنقطة — التفصيل بيتكتب بعد كده في نداء تاني).',
       '- methodology: اسم المنهج بالاسم (زي المنهج الوصفي التحليلي الوثائقي أو شبه التجريبي) + أدوات جمع البيانات + العينة أو الفترة + الضوابط الأخلاقية.',
       '- results: من 3 إلى 6 نتائج. resultsMatrix: من 3 إلى 5 صفوف تربط كل محور بنتيجته ونوع الدليل اللي بيسندها.',
       '- discussion: من 3 إلى 6 نقاط تحليل ومناقشة. conclusion: من 3 إلى 5 نقاط. recommendations: من 3 إلى 5 توصيات.',
       '- reflection: دروس مستفادة + جوانب قوة + جوانب تحسين مستقبلية (من 2 إلى 4 لكل واحد).',
       '- timeline: من 4 إلى 6 مراحل بفترات واقعية (اليوم 1-2، الأسبوع الأول…) وتوزّع المحاور الخمسة على المراحل.',
       '- keywords: من 2 إلى 4 مصطلحات قصيرة. searchQueries: من 4 إلى 6 استعلامات قصيرة (2 إلى 5 كلمات).',
+      '- unit: الوحدة التعليمية من منهج المادة اللي الموضوع تابع لها (مثال: الوحدة الثانية — الذكاء الاصطناعي وتطبيقاته).',
+      '- concepts: من 3 إلى 6 مفاهيم أساسية متضمنة في الموضوع، كل واحد مصطلح قصير.',
+      '- generalGoal: الهدف العام من البحث في جملة واحدة تبدأ بـ «يهدف البحث إلى».',
+      '- curves: من 3 إلى 4 نقاط «قراءة منحنيات»: كل نقطة تقرأ اتجاه المتغير اللي البحث بيقيسه (زيادة، ثبات، تراجع) وتفسّره، من غير أرقام مخترعة.',
       '- متخترعش أرقام ولا إحصاءات ولا أسماء مصادر ولا تواريخ مش مؤكدة. الخطة أسئلة ومحاور، مش وقائع. في evidence اكتب نوع الدليل بس (تقرير منشور، إحصاء رسمي، مقال) من غير اسم مصدر مختلق.',
       '- كل النصوص من غير Markdown ولا نجوم ولا شرطات في أول السطر.'
     ].join('\n');
@@ -489,10 +503,12 @@
     var sys = SYSTEMS[meta.system] || SYSTEMS.bac;
     var rules = sys.rules;
     var pagesN = pageTarget();
+    var tgt = wordTarget();
     var sizeLine = rules
-      ? 'المطلوب: ' + sys.doc + ' من ' + pagesN + ' صفحة، من ' +
-        rules.wordsMin + ' إلى ' + rules.wordsMax + ' كلمة، مقسوم على خمسة أبحاث فردية متساوية في الطول.'
-      : 'المطلوب: ' + sys.doc + ' حسب ضوابط المدرسة/الجامعة (عدد الصفحات والكلمات بيحدده نظامك)، مقسوم على خمسة أقسام بحث متوازنة.';
+      ? 'المطلوب: ' + sys.doc + ' من ' + pagesN + ' صفحة، والتقرير النهائي من ' + tgt.min + ' إلى ' + tgt.max +
+        ' كلمة، مقسوم على خمسة أبحاث فردية متساوية في الطول.'
+      : 'المطلوب: ' + sys.doc + ' من ' + pagesN + ' صفحة، والتقرير النهائي من ' + tgt.min + ' إلى ' + tgt.max +
+        ' كلمة، مقسوم على خمسة أقسام بحث متوازنة.';
     var lines = [
       'الموضوع: ' + topic,
       'النظام التعليمي: ' + (meta.systemLabel || sys.label) + ' — نوع المستند: ' + sys.doc,
@@ -524,6 +540,10 @@
       title: str(p.title) || state.topic,
       mainQuestion: str(p.mainQuestion),
       scopeNote: str(p.scopeNote),
+      unit: str(p.unit),
+      concepts: strs(p.concepts),
+      generalGoal: str(p.generalGoal),
+      curves: strs(p.curves),
       abstract: str(p.abstract),
       introduction: strs(p.introduction),
       problem: str(p.problem),
@@ -536,7 +556,8 @@
           title: str(r && r.title),
           question: str(r && r.question),
           years: str(r && r.years),
-          points: strs(r && r.points)
+          points: strs(r && r.points),
+          body: strs(r && r.body)
         };
       }).filter(function (r) { return r.title; }).slice(0, 5),
       methodology: {
@@ -558,6 +579,9 @@
         improvements: strs(refl.improvements)
       },
       keywords: strs(p.keywords),
+      qa: arr(p.qa).map(function (x) {
+        return { q: str(x && x.q), a: str(x && x.a) };
+      }).filter(function (x) { return x.q; }),
       searchQueries: strs(p.searchQueries),
       timeline: arr(p.timeline).map(function (t) {
         return { period: str(t && t.period), tasks: strs(t && t.tasks) };
@@ -584,7 +608,8 @@
       generationConfig: {
         responseMimeType: 'application/json',
         responseJsonSchema: SCHEMA,
-        maxOutputTokens: 8192
+        maxOutputTokens: MAX_OUT_TOKENS,
+        thinkingConfig: { thinkingLevel: 'low' }
       }
     };
 
@@ -599,6 +624,7 @@
       function () {
         var plain = JSON.parse(JSON.stringify(payload));
         delete plain.generationConfig.responseJsonSchema;
+        delete plain.generationConfig.thinkingConfig;
         plain.contents[0].parts[0].text += '\n\nرجّع JSON بس بالحقول دي: title, mainQuestion, scopeNote, abstract, introduction[], problem, importance[], questions[], objectives[], hypotheses[], researches[{title, question, years, points[]}], methodology{approach, tools[], sample, ethics[]}, results[], resultsMatrix[{axis, finding, evidence}], discussion[], conclusion[], recommendations[], reflection{lessons[], strengths[], improvements[]}, keywords[], searchQueries[], timeline[{period, tasks[]}].';
         return postGemini(plain, modelId());
       }
@@ -620,6 +646,117 @@
   }
 
   /* --------------------------------------------------- 4. الرسم */
+  /* --------------------------------------------------- 2b. توسيع الأبحاث */
+  /* الخطة بتطلع نقاط مختصرة في نداء واحد، والتقرير لازم 3,000–5,000 كلمة.
+     هنا بنعمل نداء لكل بحث يوسّعه لفقرات متصلة، والطول المطلوب بيتحسب من إعداد
+     الطول ومن كلمات الخطة الفعلية — عشان الإجمالي يقرب من النص المستهدف. */
+  var EXPAND_SYS = [
+    'أنت «مِحبرة»، كاتب بحث أكاديمي مصري.',
+    'بتكتب نص القسم اللي بيتطلب منك بس، بفقرات متصلة، بعربية فصحى واضحة.',
+    'قواعد: من غير عناوين فرعية، من غير Markdown ولا نجوم ولا شرطات في أول السطر، من غير مقدمات ولا اعتذارات ولا خاتمة كلامية.',
+    'متخترعش أرقام ولا إحصاءات ولا أسماء مصادر ولا تواريخ مش مؤكدة. لو محتاج دليل، اكتب نوعه بس (تقرير منشور، إحصاء رسمي، مقال).',
+    'كل فقرة من 4 إلى 6 سطور، ومتكررش نفس الفكرة في أكتر من فقرة.'
+  ].join('\n');
+
+  function expandPrompt(plan, r, i, meta, words, continuation) {
+    var subj = SUBJECTS[(plan && plan.subjectKey) || (meta && meta.subject)] || SUBJECTS.general;
+    var pts = (r.points || []).map(function (p, k) { return '  ' + (k + 1) + '. ' + p; }).join('\n');
+    return [
+      'الموضوع العام: ' + (plan.title || (meta && meta.topic) || ''),
+      'السؤال الرئيسي: ' + (plan.mainQuestion || ''),
+      'المادة: ' + subj.label,
+      'القسم رقم ' + (i + 1) + ' من خمسة: ' + (r.title || ''),
+      'سؤال القسم: ' + (r.question || ''),
+      'المدى الزمني: ' + (r.years || ''),
+      'النقاط اللي لازم تتغطى:',
+      pts,
+      '',
+      continuation ? 'القسم ده اتكتب قبل كده ومحتاج تكميل: كمّل بنفس الأسلوب من غير ما تعيد أي فكرة اتقالت.' : '',
+      'اكتب نص القسم كامل في حدود ' + words + ' كلمة (من ' + Math.round(words * 0.9) + ' إلى ' + Math.round(words * 1.1) + ' كلمة)، مقسّم على 5 إلى 7 فقرات.',
+      'رجّع JSON بس بالشكل ده: {"body": ["فقرة", "فقرة", ...]}'
+    ].join('\n');
+  }
+
+  function requestExpand(plan, r, i, meta, words, continuation) {
+    var payload = {
+      systemInstruction: { parts: [{ text: EXPAND_SYS }] },
+      contents: [{ role: 'user', parts: [{ text: expandPrompt(plan, r, i, meta, words, continuation) }] }],
+      generationConfig: {
+        responseMimeType: 'application/json',
+        responseJsonSchema: {
+          type: 'object',
+          properties: { body: { type: 'array', items: { type: 'string' } } },
+          required: ['body']
+        },
+        maxOutputTokens: EXPAND_TOKENS,
+        thinkingConfig: { thinkingLevel: 'low' }
+      }
+    };
+    return postGemini(payload, modelId()).then(function (data) {
+      var raw = extractJson(data);
+      var body = (raw && Array.isArray(raw.body) ? raw.body : [])
+        .map(function (x) { return String(x == null ? '' : x).trim(); })
+        .filter(Boolean);
+      if (!body.length) throw new AppError('القسم رجع فاضي. جرّب تاني.');
+      return body;
+    });
+  }
+
+  function planWords(plan) {
+    var parts = [plan.title, plan.abstract, plan.problem, plan.scopeNote, plan.generalGoal];
+    ['introduction', 'importance', 'results', 'discussion', 'conclusion', 'recommendations', 'curves'].forEach(function (k) {
+      parts = parts.concat(plan[k] || []);
+    });
+    (plan.researches || []).forEach(function (r) {
+      parts = parts.concat([r.title, r.question], r.points || [], r.body || []);
+    });
+    return countWords(parts.join(' '));
+  }
+
+  function setExpandNote(text) {
+    var span = el.steps ? el.steps.querySelector('li[data-step="expand"] span') : null;
+    if (span) span.textContent = text;
+  }
+
+  async function expandResearches(plan, meta) {
+    var list = plan.researches || [];
+    if (!list.length) return plan;
+    var tgt = wordTarget();
+    /* بنستهدف التلت الأول من المدى مش نصه: صفحات الطلاب والجداول والعناوين
+       بتضيف كلمات مش موجودة في نص الخطة، فالرقم النهائي بيطلع أعلى من الحساب ده. */
+    var goal = Math.round(tgt.min + (tgt.max - tgt.min) * 0.35);
+    if (planWords(plan) >= goal) { setStep('expand', 'done'); setExpandNote('الخطة طويلة كفاية'); return plan; }
+    setStep('expand', 'active');
+    var failed = 0;
+    /* جولة أولى بتوسّع الخمسة، وجولة تانية للتكميل بس لو الإجمالي لسه تحت الحد الأدنى. */
+    for (var round = 0; round < 2; round++) {
+      var have = planWords(plan);
+      if (have >= goal || have >= tgt.max) break;
+      if (round > 0 && have >= tgt.min) break;
+      var per = Math.ceil((goal - have) / list.length);
+      per = Math.max(round ? 150 : 350, Math.min(900, per));
+      for (var i = 0; i < list.length; i++) {
+        if (planWords(plan) >= tgt.max) break;
+        setExpandNote('بنكتب البحث ' + arNum(i + 1) + ' من ' + arNum(list.length) + (round ? ' (تكميل)' : '') + '…');
+        try {
+          var more = await requestExpand(plan, list[i], i, meta, per, round > 0);
+          list[i].body = (list[i].body || []).concat(more);
+        } catch (e) {
+          /* قسم واحد فشل مش بيوقف التقرير كله — بيفضل بنقاطه، والخطة بتطلع عادي */
+          failed++;
+          if (window.console) console.warn('[مِحبرة] توسيع القسم ' + (i + 1) + ' فشل', e && e.userMessage);
+        }
+      }
+      if (failed) break;   /* لو فيه فشل، مش هنعيد جولة تانية */
+    }
+    setStep('expand', 'done');
+    setExpandNote(failed ? ('الأبحاث جاهزة — ' + arNum(list.length - failed) + ' من ' + arNum(list.length)) : 'الأبحاث الخمسة جاهزة');
+    if (failed) {
+      toast(arNum(failed) + ' أقسام مطلعوش بالنص الكامل (غالبًا حصة المفتاح خلصت). التقرير جاهز بنقاطهم، ولو عايزهم كاملين جرّب «خطة تانية» بعد شوية.', true);
+    }
+    return plan;
+  }
+
   function reduceMotion() {
     return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   }
@@ -1045,7 +1182,8 @@
         sample: st.sample || '',
         sources: st.sources || '',
         challenges: st.challenges || '',
-        points: r.points || []
+        points: r.points || [],
+        body: r.body || []
       });
     }
     return out;
@@ -1135,15 +1273,19 @@
     sec1.appendChild(kvTableNode([
       ['عنوان المشروع', fillLine(f.title || plan.title)],
       ['المادة', fillLine(f.subject || subjectLabel(plan.subjectKey))],
+      ['الوحدة التعليمية', fillLine(plan.unit)],
+      ['المفاهيم المتضمنة', fillLine((plan.concepts || []).join(' · '))],
       ['السؤال البحثي الرئيسي', fillLine(f.mainQ || plan.mainQuestion)],
+      ['الهدف العام من البحث', fillLine(plan.generalGoal)],
       ['اسم المجموعة', fillLine(f.group)],
       ['اسم المعلم / المشرف', fillLine(f.supervisor || cover.supervisor)],
-      ['عدد أعضاء الفريق', arNum(team.length)],
+      ['عدد أعضاء الفريق', arNum(team.length) + ((team.length < 4 || team.length > 5) ? ' (الوزارة: ٤ إلى ٥ طلاب)' : '')],
       ['المدرسة', fillLine(f.school || cover.school)],
       ['الإدارة التعليمية', fillLine(f.edu || cover.edu)],
       ['تاريخ بدء المشروع', fillLine(fmtDateOut(f.start))],
       ['الموعد النهائي للتسليم', fillLine(fmtDateOut(f.due))]
     ]));
+    sec1.appendChild(mk('p', 'pt-note', 'المشروع البحثي بـ ١٥ درجة من المادة، والتقرير من ٣٠٠٠ إلى ٥٠٠٠ كلمة، وفريق من ٤ إلى ٥ طلاب.'));
     var reasons = pad5(f.reasons).map(function (x) { return fillLine(x); });
     var outcomes = pad5(f.outcomes).map(function (x) { return fillLine(x); });
     var rBox = mk('div', 'pt-block');
@@ -1155,7 +1297,7 @@
     oBox.appendChild(paperTable(['م', 'الربط بنواتج التعلم'], outcomes.map(function (t, i) { return [arNum(i + 1), t]; }), 'pt-list'));
     sec1.appendChild(oBox);
     var dBox = mk('div', 'pt-block');
-    dBox.appendChild(tableCaption(null, 'توزيع الأسئلة الفرعية على أعضاء الفريق'));
+    dBox.appendChild(tableCaption(null, 'الزوايا البحثية لكل طالب (توزيع الأسئلة الفرعية)'));
     dBox.appendChild(paperTable(['م', 'اسم الطالب', 'الدور', 'السؤال الفرعي المسؤول عنه'], team.map(function (st, i) {
       return [arNum(i + 1), fillLine(st.name), st.role, fillLine(st.subQ)];
     }), 'pt-team'));
@@ -1181,7 +1323,7 @@
         ['التحديات المحتملة وطريقة التغلب عليها', fillLine(st.challenges)]
       ])));
       var tlBox = mk('div', 'pt-block');
-      tlBox.appendChild(tableCaption(null, 'الخريطة الزمنية للمشروع'));
+      tlBox.appendChild(tableCaption(null, 'الخريطة الزمنية للمشروع — ٦ جلسات إشرافية على ٥ شهور (نوفمبر – مارس)'));
       tlBox.appendChild(paperTable(
         ['المرحلة', 'المهام والأنشطة', 'حالة التنفيذ / ملاحظات', 'موعد البدء', 'موعد التسليم'],
         stages.map(function (sg, si) {
@@ -1204,7 +1346,7 @@
     team.forEach(function (st, i) {
       idxRows.push({ n: '', t: 'القسم ' + (ORDINALS[i] || arNum(i + 1)) + ': ' + fillLine(st.subQ) });
     });
-    idxRows.push({ n: '٦', t: 'الخلاصة المشتركة: النتائج والتوصيات' });
+    idxRows.push({ n: '٦', t: 'النتائج وجدولها وقراءة المنحنيات والاستنتاج والتوصيات' });
     idxRows.push({ n: '٧', t: 'المراجع والمصادر' });
     if (withSurvey) idxRows.push({ n: '٨', t: 'ملحق: الاستبيان' });
     var idxBox = mk('div', 'index-list');
@@ -1241,8 +1383,9 @@
       var box = mk('div');
       box.appendChild(mk('p', 'mini-head', 'الطالب: ' + fillLine(st.name) + ' — ' + (st.role || '')));
       var paras = mk('div', 'para-list');
-      if (st.points.length) {
-        st.points.forEach(function (p) { paras.appendChild(mk('p', 'para', aiRefText(p))); });
+      var stBody = (st.body && st.body.length) ? st.body : st.points;
+      if (stBody.length) {
+        stBody.forEach(function (p) { paras.appendChild(mk('p', 'para', aiRefText(p))); });
       } else {
         paras.appendChild(mk('p', 'para', FILL_LINE));
       }
@@ -1263,11 +1406,21 @@
       nodes.push(sec);
     });
 
-    /* ---- ٦) الخلاصة المشتركة ---- */
+    /* ---- ٦) النتائج وجدولها وقراءة المنحنيات والاستنتاج والتوصيات ---- */
     var sec6 = mk('div');
     if ((plan.results || []).length) sec6.appendChild(subBlock('النتائج', listNode(plan.results)));
+    if ((plan.resultsMatrix || []).length) {
+      var mBox = mk('div', 'pt-block');
+      mBox.appendChild(tableCaption(null, 'جدول النتائج: كل محور ونتيجته والدليل اللي بيسندها'));
+      mBox.appendChild(paperTable(['المحور', 'النتيجة', 'الدليل'], (plan.resultsMatrix || []).map(function (x) {
+        return [fillLine(x.axis), fillLine(x.finding), fillLine(x.evidence)];
+      }), 'pt-matrix'));
+      sec6.appendChild(mBox);
+    }
+    if ((plan.curves || []).length) sec6.appendChild(subBlock('قراءة المنحنيات', listNode(plan.curves)));
+    if ((plan.conclusion || []).length) sec6.appendChild(subBlock('الاستنتاج', listNode(plan.conclusion)));
     if ((plan.recommendations || []).length) sec6.appendChild(subBlock('التوصيات', listNode(plan.recommendations)));
-    nodes.push(sectionNode('٦', 'الخلاصة المشتركة: النتائج والتوصيات', sec6));
+    nodes.push(sectionNode('٦', 'النتائج وجدولها وقراءة المنحنيات والاستنتاج والتوصيات', sec6));
 
     /* ---- ٧) المراجع والمصادر ---- */
     var refBox = mk('div');
@@ -1304,7 +1457,9 @@
       sec9.appendChild(paperTable(AI_COLS.map(function (c) { return c.h; }), rows.map(function (r) {
         return AI_COLS.map(function (c) { return r[c.k] || ''; });
       }), 'pt-ai'));
-      nodes.push(sectionNode(aiNum, 'ملحق: استمارة الإفصاح عن استخدام أدوات الذكاء الاصطناعي', sec9));
+      var aiSec = sectionNode(aiNum, 'ملحق: استمارة الإفصاح عن استخدام أدوات الذكاء الاصطناعي', sec9);
+      aiSec.classList.add('sec-ai');   /* سويتش الإفصاح بيخفيها من الشاشة والطباعة والـPDF */
+      nodes.push(aiSec);
     }
 
     return nodes;
@@ -1457,7 +1612,8 @@
       if (r.years) head.appendChild(mk('span', 'res-years', '(' + r.years + ')'));
       block.appendChild(head);
       if (r.question) block.appendChild(mk('p', 'res-q', r.question));
-      if (r.points.length) block.appendChild(listNode(r.points, 'res-points'));
+      var rBody = (r.body && r.body.length) ? r.body : r.points;
+      if (rBody.length) block.appendChild(listNode(rBody, 'res-points'));
       box.appendChild(block);
     });
     return box;
@@ -2321,16 +2477,21 @@
       body += oKv([
         ['عنوان المشروع', fillLine(of.title || plan.title)],
         ['المادة', fillLine(oSubj)],
+        ['الوحدة التعليمية', fillLine(plan.unit)],
+        ['المفاهيم المتضمنة', fillLine((plan.concepts || []).join(' · '))],
         ['السؤال البحثي الرئيسي', fillLine(of.mainQ || plan.mainQuestion)],
+        ['الهدف العام من البحث', fillLine(plan.generalGoal)],
         ['اسم المجموعة', fillLine(of.group)],
         ['اسم المعلم / المشرف', fillLine(of.supervisor || cover.supervisor)],
-        ['عدد أعضاء الفريق', arNum(team.length)],
+        ['عدد أعضاء الفريق', arNum(team.length) + ((team.length < 4 || team.length > 5) ? ' (الوزارة: ٤ إلى ٥ طلاب)' : '')],
         ['المدرسة', fillLine(of.school || cover.school)],
         ['الإدارة التعليمية', fillLine(of.edu || cover.edu)],
         ['تاريخ بدء المشروع', fillLine(fmtDateOut(of.start))],
         ['الموعد النهائي للتسليم', fillLine(fmtDateOut(of.due))]
       ]);
 
+      body += para('المشروع البحثي بـ ١٥ درجة من المادة، والتقرير من ٣٠٠٠ إلى ٥٠٠٠ كلمة، وفريق من ٤ إلى ٥ طلاب.',
+        { size: 22, color: '777777', after: 160 });
       body += oSub('سبب اختيار المجموعة للسؤال البحثي');
       body += table(pad5(of.reasons).map(function (t, i) {
         return [{ text: arNum(i + 1) + '.', bold: true, align: 'center' }, { text: fillLine(t) }];
@@ -2341,7 +2502,7 @@
         return [{ text: arNum(i + 1) + '.', bold: true, align: 'center' }, { text: fillLine(t) }];
       }), [8, 92]);
 
-      body += oSub('توزيع الأسئلة الفرعية على أعضاء الفريق');
+      body += oSub('الزوايا البحثية لكل طالب (توزيع الأسئلة الفرعية)');
       body += table([[
         { text: 'م', bold: true, shade: true, align: 'center' },
         { text: 'اسم الطالب', bold: true, shade: true, align: 'center' },
@@ -2378,7 +2539,7 @@
           ['المصادر الأولية المقترحة', fillLine(st.sources)],
           ['التحديات المحتملة وطريقة التغلب عليها', fillLine(st.challenges)]
         ], 20);
-        body += oSub('الخريطة الزمنية للمشروع');
+        body += oSub('الخريطة الزمنية للمشروع — ٦ جلسات إشرافية على ٥ شهور (نوفمبر – مارس)');
         body += table([[
           { text: 'المرحلة', bold: true, shade: true, align: 'center', size: 20 },
           { text: 'المهام والأنشطة', bold: true, shade: true, align: 'center', size: 20 },
@@ -2444,7 +2605,7 @@
         });
         body += para('الطالب: ' + fillLine(st.name) + (st.role ? ' — ' + st.role : ''),
           { size: 24, color: '555555', after: 140 });
-        var pts = st.points.length ? st.points : [FILL_LINE];
+        var pts = (st.body && st.body.length) ? st.body : (st.points.length ? st.points : [FILL_LINE]);
         pts.forEach(function (p) { body += pBody(p); });
         body += para('المصادر التي اعتمد عليها الطالب في هذا الجزء:', { size: 26, bold: true, before: 180, after: 80, keepNext: true });
         var mine = officialSectionSources(srcAll, i, team.length);
@@ -2462,8 +2623,20 @@
       });
 
       /* ---- ٦) الخلاصة المشتركة ---- */
-      body += oH('٦', 'الخلاصة المشتركة: النتائج والتوصيات', true);
+      body += oH('٦', 'النتائج وجدولها وقراءة المنحنيات والاستنتاج والتوصيات', true);
       if ((plan.results || []).length) { body += oSub('النتائج'); body += pList(plan.results); }
+      if ((plan.resultsMatrix || []).length) {
+        body += oSub('جدول النتائج: كل محور ونتيجته والدليل اللي بيسندها');
+        body += table([[
+          { text: 'المحور', bold: true, shade: true, align: 'center' },
+          { text: 'النتيجة', bold: true, shade: true, align: 'center' },
+          { text: 'الدليل', bold: true, shade: true, align: 'center' }
+        ]].concat(plan.resultsMatrix.map(function (x) {
+          return [{ text: fillLine(x.axis) }, { text: fillLine(x.finding) }, { text: fillLine(x.evidence) }];
+        })), [26, 42, 32]);
+      }
+      if ((plan.curves || []).length) { body += oSub('قراءة المنحنيات'); body += pList(plan.curves); }
+      if ((plan.conclusion || []).length) { body += oSub('الاستنتاج'); body += pList(plan.conclusion); }
       if ((plan.recommendations || []).length) { body += oSub('التوصيات'); body += pList(plan.recommendations); }
 
       /* ---- ٧) المراجع والمصادر ---- */
@@ -2710,6 +2883,18 @@
       return [{ text: t.period, bold: true }, { text: t.tasks.join(' · ') }];
     })), [24, 76]);
 
+    /* أسئلة المناقشة المتوقعة (بتتولد من تاب الورقة) — بتنزل في ملف الخطة */
+    if (plan.qa && plan.qa.length) {
+      body += hSub('أسئلة المناقشة المتوقعة');
+      plan.qa.forEach(function (item, i) {
+        var q = (item && (item.q || item.question)) || '';
+        var a = (item && (item.a || item.answer)) || '';
+        if (!q) return;
+        body += para(arNum(i + 1) + '.  ' + q, { size: 26, bold: true, after: 40, line: 320 });
+        if (a) body += para(a, { size: 26, after: 130, line: 340 });
+      });
+    }
+
     }
 
     /* ============ ملف البحث ============ */
@@ -2788,7 +2973,7 @@
       body += para('المرحلة ' + (ORDINALS_F[i] || arNum(i + 1)) + ': ' + r.title + (r.years ? ' (' + r.years + ')' : ''),
         { size: 28, bold: true, before: i === 0 ? 0 : 200, after: 100, keepNext: true, color: '7A2E22' });
       if (r.question) body += para('السؤال الفرعي: ' + r.question, { size: 26, bold: true, after: 90 });
-      body += pList(r.points);
+      body += pList((r.body && r.body.length) ? r.body : r.points);
     });
 
     /* ---- ٥. المنهجية وإجراءات الدراسة ---- */
@@ -4499,6 +4684,24 @@
   var PAGES_MIN = 2;
 
   // عدد الصفحات: رقم صحيح حر من ٢ لأي عدد. أقل من ٢ بيرجع لـ٢، والكسور بتتقرب، والفاضي بيرجع للافتراضي.
+  /* طول البحث اللي المستخدم بيختاره. الافتراضي هو ضوابط الوزارة: 3,000–5,000 كلمة. */
+  var WORD_TARGETS = {
+    '1500-2500': [1500, 2500],
+    '2500-3500': [2500, 3500],
+    '3000-5000': [3000, 5000],
+    '5000-7000': [5000, 7000]
+  };
+  var WORD_TARGET_DEFAULT = '3000-5000';
+
+  function wordTarget() {
+    var v = el.wordsTarget ? String(el.wordsTarget.value || '') : '';
+    return {
+      min: (WORD_TARGETS[v] || WORD_TARGETS[WORD_TARGET_DEFAULT])[0],
+      max: (WORD_TARGETS[v] || WORD_TARGETS[WORD_TARGET_DEFAULT])[1],
+      key: WORD_TARGETS[v] ? v : WORD_TARGET_DEFAULT
+    };
+  }
+
   function pageTarget() {
     var raw = el.pages ? String(el.pages.value).trim() : '';
     if (raw === '') return PAGES_DEFAULT;
@@ -4568,6 +4771,7 @@
       subject: el.subject.value,
       grade: el.grade.value.trim(),
       pages: String(pageTarget()),
+      words: wordTarget().key,
       lang: el.lang.value
     };
   }
@@ -4588,6 +4792,7 @@
     if (f.subject && SUBJECTS[f.subject]) el.subject.value = f.subject;
     if (f.grade) el.grade.value = f.grade;
     if (f.pages) el.pages.value = f.pages;
+    if (f.words && WORD_TARGETS[f.words] && el.wordsTarget) el.wordsTarget.value = f.words;
     if (f.lang) el.lang.value = f.lang;
   }
 
@@ -4618,6 +4823,7 @@
       plan.pages = meta.pages;
       plan.ts = Date.now();
       state.plan = plan;
+      if (!demoPlan) await expandResearches(plan, meta);
       await paint(plan);
       state.currentId = (savePlan(plan) || {}).id || null;
     } catch (err) {
@@ -4884,15 +5090,15 @@
   // ضوابط المدقق بتتبع النظام المختار. البكالوريا ضوابطها معروفة، وغيرها المستخدم بيكتبها.
   function checkTargets() {
     var sys = systemInfo();
-    if (sys.known && sys.rules) return sys.rules;
+    var tgt = wordTarget();
+    var base = (sys.known && sys.rules) ? sys.rules : null;
     var raw = el.checkRules ? el.checkRules.value : '';
-    var w = /(\d{3,5})\s*[-–—]\s*(\d{3,5})\s*(?:كلمة|كلمه|word)/.exec(raw);
     var pg = /(\d{1,2})\s*[-–—]\s*(\d{1,2})\s*(?:صفحة|صفحه|page)/.exec(raw);
     return {
-      wordsMin: w ? parseInt(w[1], 10) : 0,
-      wordsMax: w ? parseInt(w[2], 10) : 0,
-      pagesMin: pg ? parseInt(pg[1], 10) : 0,
-      pagesMax: pg ? parseInt(pg[2], 10) : 0,
+      wordsMin: tgt.min,
+      wordsMax: tgt.max,
+      pagesMin: pg ? parseInt(pg[1], 10) : (base ? base.pagesMin : 0),
+      pagesMax: pg ? parseInt(pg[2], 10) : (base ? base.pagesMax : 0),
       wordsPerPage: 250
     };
   }
@@ -4910,7 +5116,13 @@
   function runCheck(text) {
     var t = String(text || '');
     var words = countWords(t);
-    var pages = Math.max(1, Math.round(words / CHECK_TARGET.wordsPerPage));
+    /* في وضع الاستمارة عدد الصفحات الحقيقي هو عدد صفحات ملف التصدير نفسه،
+       مش قسمة الكلمات على 250 — الاستمارة فيها جداول وصفحات طلاب. */
+    var exactPages = 0;
+    if (officialMode() && state.plan) {
+      try { exactPages = buildSheet('research').pages.length; } catch (e) { exactPages = 0; }
+    }
+    var pages = exactPages || Math.max(1, Math.round(words / CHECK_TARGET.wordsPerPage));
     var head = t.slice(0, 700);
     var rows = [];
 
@@ -4941,8 +5153,11 @@
       var ps = exact
         ? ((pages >= T.pagesMin - 1 && pages <= T.pagesMin + 1) ? 'ok' : ((pages >= T.pagesMin - 3 && pages <= T.pagesMin + 3) ? 'warn' : 'bad'))
         : ((pages >= T.pagesMin && pages <= T.pagesMax) ? 'ok' : ((pages >= T.pagesMin - 2 && pages <= T.pagesMax + 3) ? 'warn' : 'bad'));
-      push('عدد الصفحات (تقديري)', '≈ ' + pages + ' صفحة · المطلوب ' + wantTxt, ps,
-        'التقدير على 250 كلمة للصفحة. لو النص مظبوط فعلاً ظبط المسافات والخط في Word، ولو ناقص ضيف صفحات للأقسام الأقصر.');
+      push(exactPages ? 'عدد الصفحات (من ملف التصدير)' : 'عدد الصفحات (تقديري)',
+        (exactPages ? '' : '≈ ') + pages + ' صفحة · المطلوب ' + wantTxt, ps,
+        exactPages
+          ? 'ده عدد صفحات ملف الاستمارة نفسه وقت التصدير. لو عدّلت النص بعده، نزّل الملف تاني عشان الرقم يتحدّث.'
+          : 'التقدير على 250 كلمة للصفحة. لو النص مظبوط فعلاً ظبط المسافات والخط في Word، ولو ناقص ضيف صفحات للأقسام الأقصر.');
     } else {
       push('عدد الصفحات (تقديري)', '≈ ' + pages + ' صفحة · المطلوب مش محدد', 'warn',
         'التقدير على 250 كلمة للصفحة. اكتب عدد الصفحات المطلوب في خانة «ضوابط نظامك» فوق عشان المدقّق يقيس عليه.');
@@ -4962,10 +5177,10 @@
       'ضيف مقدمة صفحة واحدة: المشكلة، ليه الموضوع مهم، والسؤال اللي البحث بيجاوب عليه.');
 
     var resCount = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس'].filter(function (w) {
-      return new RegExp('البحث\\s*' + w).test(t);
+      return new RegExp('(البحث|القسم|المحور|المرحلة)\\s*' + w).test(t);
     }).length;
     push('الأبحاث الخمسة الفردية', resCount + ' من 5', resCount >= 5 ? 'ok' : (resCount >= 3 ? 'warn' : 'bad'),
-      'لازم خمس أبحاث معنونة «البحث الأول» … «البحث الخامس»، كل واحد لطالب مختلف وصفحتين على الأقل.');
+      'لازم خمس أبحاث أو أقسام معنونة «البحث الأول» … «البحث الخامس» أو «القسم الأول» … «القسم الخامس»، كل واحد لطالب مختلف وصفحتين على الأقل.');
 
     var hasConc = /الخاتمة|خاتمة|النتائج والتوصيات/.test(t);
     push('الخاتمة', hasConc ? 'موجودة' : 'ناقصة', hasConc ? 'ok' : 'bad',

@@ -119,6 +119,15 @@
           <input id="pages" type="number" min="2" step="1" inputmode="numeric" value="16" placeholder="16">
         </label>
         <label class="field">
+          <span>طول البحث</span>
+          <select id="wordsTarget">
+            <option value="1500-2500">قصير 1500–2500</option>
+            <option value="2500-3500">متوسط 2500–3500</option>
+            <option value="3000-5000" selected>قياسي 3000–5000</option>
+            <option value="5000-7000">طويل 5000–7000</option>
+          </select>
+        </label>
+        <label class="field">
           <span>لغة البحث</span>
           <select id="lang">
             <option value="ar" selected>العربية</option>
@@ -145,6 +154,7 @@
       <li data-step="question"><i></i><span>صياغة السؤال الرئيسي</span></li>
       <li data-step="subs"><i></i><span>ترتيب المحاور الخمسة</span></li>
       <li data-step="struct"><i></i><span>الملخص والمقدمة والمنهجية</span></li>
+      <li data-step="expand"><i></i><span>كتابة الأبحاث الخمسة</span></li>
       <li data-step="sources"><i></i><span>جمع المصادر والمراجع</span></li>
       <li data-step="time"><i></i><span>النتائج والخريطة الزمنية</span></li>
     </ol>
@@ -246,7 +256,7 @@
           <label class="f-field f-wide"><span>عنوان البحث</span><input id="fTitle" type="text" maxlength="160"></label>
           <label class="f-field"><span>المادة الدراسية</span><input id="fSubject" type="text" maxlength="60"></label>
           <label class="f-field"><span>اسم المشرف / المعلم</span><input id="fSupervisor" type="text" maxlength="70"></label>
-          <label class="f-field"><span>عدد أعضاء الفريق</span><input id="fTeamCount" type="number" min="1" max="99" step="1"></label>
+          <label class="f-field"><span>عدد أعضاء الفريق (٤–٥)</span><input id="fTeamCount" type="number" min="1" max="99" step="1"></label>
           <label class="f-field"><span>اسم المجموعة</span><input id="fGroup" type="text" maxlength="80" placeholder="مثال: فريق Debuggers"></label>
           <label class="f-field"><span>المدرسة</span><input id="fSchool" type="text" maxlength="90" placeholder="اسم المدرسة / الجامعة"></label>
           <label class="f-field"><span>الإدارة التعليمية</span><input id="fEdu" type="text" maxlength="70"></label>
